@@ -16,7 +16,7 @@
   'use strict';
 
   /* ---------- Memoria local: una sola clave ---------- */
-  var perfil = /\/pedir\.html$/.test(global.location.pathname) ? 'cliente' : /\/driver\.html$/.test(global.location.pathname) ? 'driver' : 'admin';
+  var perfil = /\/pedir(\.html)?\/?$/.test(global.location.pathname) ? 'cliente' : /\/driver(\.html)?\/?$/.test(global.location.pathname) ? 'driver' : 'admin'; /* 3.1.60: también sin .html (Cloudflare redirige /pedir.html a /pedir) */
   var CLAVE_MEMORIA = perfil === 'admin' ? 'app_memoria_v1' : 'mipedido_'+perfil+'_v2';
   if(perfil==='cliente') { try { if(!global.localStorage.getItem(CLAVE_MEMORIA)){var anterior=JSON.parse(global.localStorage.getItem('app_memoria_v1')||'{}');var copia={};Object.keys(anterior).filter(function(k){return /^(mis_pedidos|ultimo_carrito|tema)$/.test(k);}).forEach(function(k){copia[k]=anterior[k];});global.localStorage.setItem(CLAVE_MEMORIA,JSON.stringify(copia));} }catch(e){} }
   var MEMORIA = {

@@ -172,7 +172,7 @@ self.addEventListener('notificationclick', function (e) {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (lista) {
     for (var i = 0; i < lista.length; i++) {
-      if (lista[i].url.indexOf('pedir.html') < 0 && lista[i].url.indexOf('driver.html') < 0 && 'focus' in lista[i]) { lista[i].navigate(self.registration.scope + '#pedidos'); return lista[i].focus(); }
+      if (!/\/(pedir|driver)(\.html)?\/?([?#]|$)/.test(new URL(lista[i].url).pathname + (new URL(lista[i].url).search || '')) && 'focus' in lista[i]) { lista[i].navigate(self.registration.scope + '#pedidos'); return lista[i].focus(); }
     }
     return self.clients.openWindow(self.registration.scope + '#pedidos');
   }));
