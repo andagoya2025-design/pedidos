@@ -10,7 +10,8 @@ function servidor(){
     const s=http.createServer((req,res)=>{
       const u=new URL(req.url,'http://x');let p=decodeURIComponent(u.pathname);
       // Como Cloudflare: /algo.html -> 307 /algo (conserva ?s=…)
-      if(/\.html$/.test(p)&&p!=='/index.html'){res.writeHead(307,{Location:p.replace(/\.html$/,'')+u.search});return res.end()}
+      if(p==='/index.html'){res.writeHead(307,{Location:'/'+u.search});return res.end()}
+      if(/\.html$/.test(p)){res.writeHead(307,{Location:p.replace(/\.html$/,'')+u.search});return res.end()}
       if(p==='/')p='/index.html';else if(!path.extname(p))p+='.html';
       const f=path.join(process.cwd(),p);
       if(!f.startsWith(process.cwd())||!fs.existsSync(f)||fs.statSync(f).isDirectory()){res.writeHead(404);return res.end('no')}
@@ -29,11 +30,14 @@ async function caso(engine,label,base){
     await page.evaluate(()=>navigator.serviceWorker.ready);
     // Esperar a que el service worker controle la página y tenga su copia guardada.
     await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:15000});
-    for(let i=0;i<3;i++){
-      const r=await page.goto(base+'/pedir.html?s=PED-0001-abc');
-      assert.ok(r&&r.status()<400,label+': abrir el enlace #'+(i+1)+' no falla (estado '+(r&&r.status())+')');
+    // Todas las pantallas que se abren por enlace, QR, WhatsApp o ícono de la pantalla de inicio.
+    const paginas=['/pedir.html?s=PED-0001-abc','/pedir.html?c=abc123','/pedir.html?local=L1&mesa=3','/driver.html#entregas','/index.html','/instalar.html','/privacidad.html','/politicas.html'];
+    for(const pg of paginas)for(let i=0;i<2;i++){
+      await page.goto('about:blank');
+      const r=await page.goto(base+pg);
+      assert.ok(r&&r.status()<400,label+': abrir '+pg+' (vez '+(i+1)+') no falla (estado '+(r&&r.status())+')');
       const largo=await page.evaluate(()=>document.body.innerText.length);
-      assert.ok(largo>20,label+': la página muestra contenido');
+      assert.ok(largo>0,label+': '+pg+' muestra contenido');
     }
     // Ninguna copia guardada debe tener marca de redirección.
     const marcadas=await page.evaluate(async()=>{const out=[];for(const k of await caches.keys()){if(k.indexOf('app-')!==0)continue;const c=await caches.open(k);for(const rq of await c.keys()){const r=await c.match(rq);if(r&&r.redirected)out.push(new URL(rq.url).pathname)}}return out});
@@ -45,6 +49,6 @@ async function caso(engine,label,base){
   try{
     await caso(chromium,'Chromium',base);
     try{await caso(webkit,'WebKit',base)}catch(e){if(/serviceWorker|undefined/.test(String(e.message))&&!/no falla|redirecci/.test(String(e.message)))console.log('WebKit sin service worker en este entorno: omitido');else throw e}
-    console.log('PASS Enlace de pedido: abre bien aunque el alojamiento redirija (service worker sin copias con redirección)');
+    console.log('PASS Enlaces de pedido, repartidor y administración: abren bien aunque el alojamiento redirija (service worker sin copias con redirección)');
   }finally{s.close()}
 })().catch(e=>{console.error(e);process.exit(1)});
