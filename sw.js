@@ -8,9 +8,17 @@
  * - Nunca guarda datos del negocio: los pedidos van siempre al servidor.
  * ============================================================
  */
-var VERSION = 'app-3.1.74-locales-movil';
+var VERSION = 'app-3.1.75-redireccion';
 var FOTOS = 'fotos-1';      // 3.1: fotos de platos (sobrevive a las actualizaciones)
 var MAX_FOTOS = 150;
+
+/* 3.1.60: Safari y Chrome rechazan una pantalla entregada por el ayudante si viene «con redirección»
+   (el alojamiento redirige /pedir.html a /pedir y el enlace de WhatsApp quedaba en blanco con error).
+   Se guarda y se entrega siempre una copia limpia, sin la marca de redirección. */
+function limpia(resp) {
+  if (!resp || !resp.redirected) return Promise.resolve(resp);
+  return resp.blob().then(function (b) { return new Response(b, { status: resp.status, statusText: resp.statusText, headers: resp.headers }); });
+}
 
 var ARCHIVOS = [
   './',
@@ -67,7 +75,15 @@ var ARCHIVOS = [
 
 self.addEventListener('install', function (e) {
   e.waitUntil(
-    caches.open(VERSION).then(function (c) { return c.addAll(ARCHIVOS.map(function(p){return new Request(new URL(p,self.registration.scope).href,{cache:'reload'});})); }).then(function () { return self.skipWaiting(); })
+    caches.open(VERSION).then(function (c) {
+      return Promise.all(ARCHIVOS.map(function (p) {
+        var rq = new Request(new URL(p, self.registration.scope).href, { cache: 'reload' });
+        return fetch(rq).then(function (resp) {
+          if (!resp.ok) throw new Error('No se pudo guardar ' + p);
+          return limpia(resp).then(function (limpio) { return c.put(rq, limpio); });
+        });
+      }));
+    }).then(function () { return self.skipWaiting(); })
   );
 });
 
@@ -126,12 +142,13 @@ self.addEventListener('fetch', function (e) {
   // Pantalla de la app: primero la copia guardada (rápido); si no está, internet.
   e.respondWith(
     caches.open(VERSION).then(function(c){return c.match(req, { ignoreSearch: true });}).then(function (r) {
-      return r || fetch(req).then(function (resp) {
+      if (r) return limpia(r);
+      return fetch(req).then(function (resp) {
         if (resp.ok && resp.type === 'basic') {
           var copia = resp.clone();
-          caches.open(VERSION).then(function (c) { c.put(req, copia); });
+          limpia(copia).then(function (limpio) { return caches.open(VERSION).then(function (c) { return c.put(req, limpio); }); });
         }
-        return resp;
+        return limpia(resp);
       });
     })
   );

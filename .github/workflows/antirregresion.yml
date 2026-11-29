@@ -76,6 +76,9 @@ jobs:
       - name: Botón de ayuda de un toque del motorizado y menú sin palabras partidas
         run: node tests/navegador-ayuda.cjs
 
+      - name: Enlace de pedido con redirección del alojamiento (service worker)
+        run: node tests/navegador-sw-redireccion.cjs
+
       - name: Configuración, Locales en el teléfono (sin texto aplastado)
         run: node tests/navegador-locales-movil.cjs
 
