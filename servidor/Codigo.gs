@@ -18,10 +18,10 @@
  * ============================================================
  */
 
-var APP_VERSION = '3.1.39';
+var APP_VERSION = '3.1.40';
 // Marcador opaco, sin datos de pedidos. Una ejecución de Apps Script tiene su propio estado.
 var syncPendiente_ = false;
-var APP_VERSION_NUM = 30139; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
+var APP_VERSION_NUM = 30140; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
 var SESION_SEGUNDOS = 21600;  // 6 h; se renueva con cada uso
 var ROLES = ['dueno', 'cajero', 'motorizado'];
 
@@ -52,7 +52,8 @@ var HOJAS = {
     /* fase 4 */ ['local_id', 't'],
     /* 3.1 */ ['color_moto', 't'], ['modelo_moto', 't'], ['licencia_vence', 'f'], ['matricula_vence', 'f'], ['forma_pago', 't'], ['tarifa', 'm']],
   insumos: [['id', 't'], ['local_id', 't'], ['nombre', 't'], ['unidad', 't'], ['stock', 'n'], ['minimo', 'n'], ['activo', 'b'], ['creado', 'd'],
-    /* 3.1.3 */ ['costo', 'm'], ['proveedor', 't'], ['proveedor_tel', 't']],
+    /* 3.1.3 */ ['costo', 'm'], ['proveedor', 't'], ['proveedor_tel', 't'],
+    /* 3.1.40 */ ['ideal', 'n'], ['costo_anterior', 'm'], ['costo_cambio', 'd']],
   movimientos_inventario: [['id', 't'], ['fecha', 'd'], ['local_id', 't'], ['insumo_id', 't'], ['tipo', 't'], ['cantidad', 'n'], ['motivo', 't'], ['local_destino', 't'], ['usuario', 't']],
   recetas_plato: [['id', 't'], ['plato_id', 't'], ['insumo_id', 't'], ['cantidad', 'n']],
   caja: [['id', 't'], ['local_id', 't'], ['dia_trabajo', 'f'], ['apertura', 'd'], ['fondo', 'm'], ['abierta_por', 't'], ['cierre', 'd'], ['esperado', 'm'], ['contado', 'm'], ['diferencia', 'm'], ['cerrada_por', 't'], ['estado', 't']],
@@ -2899,6 +2900,28 @@ function accionEntregaEntregado_(data, ctx) {
   return rEnt;
 }
 
+/* >>> 3.1.63 alertas de precio */
+/* Insumos cuyo costo subió en los últimos 45 días, con los platos que los usan. Solo lee. */
+function alertasPrecio_(cfg, local, insumos, recetas) {
+  var limite = Date.now() - 45 * 86400000, usos = {}, nombres = {};
+  leerTabla_('platos').forEach(function (p) { nombres[String(p.id)] = String(p.nombre); });
+  var claveDe = {};
+  insumos.forEach(function (i) { claveDe[String(i.id)] = claveComparar_(i.nombre); });
+  Object.keys(recetas).forEach(function (pid) { recetas[pid].forEach(function (r) { var k = claveDe[String(r.insumo_id)]; if (k) (usos[k] = usos[k] || {})[pid] = true; }); });
+  var vistos = {};
+  return insumos.filter(function (i) {
+    if (local !== 'TODOS' && String(i.local_id) !== local) return false;
+    var ant = i.costo_anterior === '' || i.costo_anterior == null ? 0 : numero_(i.costo_anterior), act = i.costo === '' || i.costo == null ? 0 : numero_(i.costo);
+    return i.costo_cambio instanceof Date && i.costo_cambio.getTime() >= limite && ant > 0 && act > ant;
+  }).map(function (i) {
+    var ant = numero_(i.costo_anterior), act = numero_(i.costo);
+    return { nombre: String(i.nombre), unidad: String(i.unidad), anterior: redondear_(ant), actual: redondear_(act), porcentaje: Math.round((act - ant) / ant * 1000) / 10,
+      fecha: ymd_(i.costo_cambio, cfg), platos: Object.keys(usos[claveComparar_(i.nombre)] || {}).map(function (pid) { return nombres[pid]; }).filter(String).slice(0, 6) };
+  }).filter(function (x) { var k = claveComparar_(x.nombre) + '|' + x.anterior + '|' + x.actual; if (vistos[k]) return false; vistos[k] = true; return true; })
+    .sort(function (a, b) { return b.porcentaje - a.porcentaje; }).slice(0, 10);
+}
+/* <<< 3.1.63 alertas de precio */
+
 /* >>> 3.1.62 ganancia real */
 /* ---------- 11.7b Ganancia real (dueño) ----------
  * Ventas menos el costo de los insumos de cada receta, por plato y por día; pérdidas y mermas del inventario;
@@ -3001,6 +3024,7 @@ function accionGananciaReporte_(data, ctx) {
       costo: redondear_(costoTeorico), ganancia: redondear_(gananciaTotal), margen: ventasCubiertas > 0 ? Math.round(gananciaTotal / ventasCubiertas * 100) : null },
     dias: Object.keys(dias).sort().map(function (k) { var d = dias[k]; return { dia: d.dia, ventas: redondear_(d.ventas), costo: redondear_(d.costo), ganancia: redondear_(d.ventas - d.costo) }; }),
     platos: salida,
+    alertas_precio: alertasPrecio_(cfg, local, insumos, recetas), // 3.1.40
     merma: { total: redondear_(valSalidas + valFaltante), salidas: redondear_(valSalidas), faltante: redondear_(valFaltante),
       costo_teorico: redondear_(costoTeorico), porcentaje_faltante: costoTeorico > 0 ? Math.round(valFaltante / costoTeorico * 1000) / 10 : null, items: items }
   } };
@@ -3103,7 +3127,8 @@ function accionReportesBase_(data, ctx) {
 function insumoSalida_(i, nombresLocal) {
   var s = numero_(i.stock), mn = numero_(i.minimo);
   return { id: String(i.id), local_id: String(i.local_id), local: nombresLocal[String(i.local_id)] || '', nombre: String(i.nombre), unidad: String(i.unidad), stock: s, minimo: mn, bajo: i.activo === true && s <= mn, activo: i.activo === true,
-    costo: i.costo === '' || i.costo == null ? '' : redondear_(i.costo), proveedor: String(i.proveedor || ''), proveedor_tel: String(i.proveedor_tel || '') }; // 3.1.3
+    costo: i.costo === '' || i.costo == null ? '' : redondear_(i.costo), proveedor: String(i.proveedor || ''), proveedor_tel: String(i.proveedor_tel || ''), // 3.1.3
+    ideal: i.ideal === '' || i.ideal == null ? '' : numero_(i.ideal), costo_anterior: i.costo_anterior === '' || i.costo_anterior == null ? '' : redondear_(i.costo_anterior), costo_cambio: i.costo_cambio instanceof Date ? i.costo_cambio.toISOString() : '' }; // 3.1.40
 }
 
 function accionInsumosListar_(data, ctx) {
@@ -3127,6 +3152,10 @@ function accionInsumoGuardar_(data, ctx) {
   var costo = data.costo === '' || data.costo == null ? '' : Number(data.costo);
   if (costo !== '' && !(costo >= 0 && costo <= 100000)) throw fallo_('Costo no válido.');
   var proveedor = limpiarTexto_(data.proveedor, 60);
+  /* 3.1.40: cantidad ideal de compra (opcional; vacío o 0 = usar el factor de la lista de compras) */
+  var ideal = data.ideal === '' || data.ideal == null || Number(data.ideal) === 0 ? '' : cantidadInventario_(data.ideal, false);
+  if (ideal !== '' && !(ideal > 0)) throw fallo_('Cantidad ideal no válida.');
+  if (ideal !== '' && !(ideal > minimo)) throw fallo_('La cantidad ideal debe ser mayor que el mínimo.');
   var provTel = data.proveedor_tel ? normalizarTelefono_(data.proveedor_tel, leerConfig_().pais_codigo) : '';
   var lock = candado_(true);
   try {
@@ -3139,7 +3168,10 @@ function accionInsumoGuardar_(data, ctx) {
       if (!actual) throw fallo_('Ese insumo ya no existe.', 'NO_EXISTE');
       if (String(actual.local_id) !== localId) throw fallo_('Un insumo no cambia de local: use «Traspaso».');
       // El stock NO se edita aquí: solo con movimientos (quedan en el historial).
-      if (actualizarCampos_('insumos', actual._fila, actual, { nombre: nombre, unidad: unidad, minimo: minimo, activo: data.activo !== false, costo: costo, proveedor: proveedor, proveedor_tel: provTel })) {
+      var cambiosInsumo = { nombre: nombre, unidad: unidad, minimo: minimo, activo: data.activo !== false, costo: costo, proveedor: proveedor, proveedor_tel: provTel, ideal: ideal };
+      /* 3.1.40: si el costo cambia, se recuerda el anterior y la fecha (alerta de precio en Reportes) */
+      if (costo !== '' && actual.costo !== '' && actual.costo != null && redondear_(costo) !== redondear_(actual.costo)) { cambiosInsumo.costo_anterior = redondear_(actual.costo); cambiosInsumo.costo_cambio = new Date().toISOString(); }
+      if (actualizarCampos_('insumos', actual._fila, actual, cambiosInsumo)) {
         limpiarMenuCache_();
         bitacora_(ctx.sesion, 'INVENTARIO', 'EDITAR_INSUMO', nombre, ctx.dispositivo);
       }
@@ -3147,7 +3179,7 @@ function accionInsumoGuardar_(data, ctx) {
       var inicial = cantidadInventario_(data.stock, true);
       if (!(inicial >= 0)) throw fallo_('Cantidad inicial no válida.');
       var nid = nuevoId_('INS'), ahora = new Date().toISOString();
-      var fila = [nid, localId, nombre, unidad, inicial, minimo, data.activo !== false, ahora, costo, proveedor, provTel];
+      var fila = [nid, localId, nombre, unidad, inicial, minimo, data.activo !== false, ahora, costo, proveedor, provTel, ideal];
       // Usa el diario existente: una ficha y su movimiento inicial (también cero) se recuperan juntos.
       var plan = {v:1,cambios:[{id:nid,local:localId,unidad:claveComparar_(unidad),antes:null,despues:inicial,fila:fila}],movs:[[nuevoId_('MOV'),ahora,localId,nid,'inicial',inicial,'Cantidad inicial','',String(ctx.sesion.usuario)]]};
       PropertiesService.getScriptProperties().setProperty('MIPEDIDO_INV_PENDIENTE_V1', JSON.stringify(plan));

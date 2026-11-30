@@ -119,6 +119,14 @@
       return (vb === null ? -1e12 : vb) - (va === null ? -1e12 : va);
     });
     var html = '<div class="tarjeta" style="margin-bottom:14px"><h3 style="margin-top:0">💰 Ganancia real</h3>';
+    /* 3.1.63: insumos que subieron de precio en los últimos 45 días (el servidor los manda solo si hay) */
+    var sube = g.alertas_precio || [];
+    if (sube.length) {
+      html += '<div class="banda aviso" style="margin-bottom:10px;display:block">📈 <b>Subieron de precio</b><div style="margin-top:6px">' + sube.map(function (x) {
+        return '<div style="margin:0 0 6px"><b>' + UI.esc(x.nombre) + '</b>: ' + UI.esc(UI.dinero(x.anterior)) + ' → ' + UI.esc(UI.dinero(x.actual)) + ' por ' + UI.esc(x.unidad) + ' (+' + String(x.porcentaje).replace('.', ',') + ' %)' +
+          (x.platos.length ? '<div class="ayuda" style="margin:2px 0 0">Afecta: ' + UI.esc(x.platos.join(', ')) + '</div>' : '') + '</div>';
+      }).join('') + '</div></div>';
+    }
     if (!t.ventas) {
       html += '<p class="ayuda" style="margin:0">No hay ventas en estas fechas.</p></div>';
       c.innerHTML = html; return;

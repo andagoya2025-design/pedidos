@@ -78,7 +78,7 @@
       grupos = {};
       bajos.forEach(function (i) {
         var k = (i.proveedor || 'Sin proveedor') + '|' + (i.proveedor_tel || '') + '|' + i.local_id;
-        var pedir = Math.max(Math.ceil(i.minimo * f - i.stock), 1);
+        var pedir = Math.max(Math.ceil((i.ideal > 0 ? i.ideal : i.minimo * f) - i.stock), 1); /* 3.1.63: la cantidad ideal manda sobre el factor */
         (grupos[k] = grupos[k] || { proveedor: i.proveedor || 'Sin proveedor', tel: i.proveedor_tel, local: i.local, items: [] }).items.push({ i: i, cant: pedir });
       });
       ks = Object.keys(grupos);
@@ -92,7 +92,7 @@
       return ks.map(function (k, n) {
         var g = grupos[k], total = g.items.reduce(function (s, x) { return s + (x.i.costo !== '' ? x.i.costo * x.cant : 0); }, 0);
         return '<div class="tarjeta compra-grupo"><h4>' + UI.esc(g.proveedor) + (APP.local === 'TODOS' && g.local ? ' <small>· ' + UI.esc(g.local) + '</small>' : '') + '</h4><div class="lista">' +
-          g.items.map(function (x) { return '<div class="item"><div class="item-cuerpo"><div class="item-titulo">' + UI.esc(x.i.nombre) + '</div><div class="item-sub">Hay ' + x.i.stock + ' · mín. ' + x.i.minimo + (x.i.minimo <= 0 ? ' · Sin mínimo: se sugiere 1. Ponga un mínimo en Editar insumo.' : '') + '</div></div><b>' + x.cant + ' ' + UI.esc(x.i.unidad) + '</b></div>'; }).join('') + '</div>' +
+          g.items.map(function (x) { return '<div class="item"><div class="item-cuerpo"><div class="item-titulo">' + UI.esc(x.i.nombre) + '</div><div class="item-sub">Hay ' + x.i.stock + ' · mín. ' + x.i.minimo + (x.i.ideal > 0 ? ' · ideal ' + x.i.ideal : '') + (x.i.minimo <= 0 && !(x.i.ideal > 0) ? ' · Sin mínimo: se sugiere 1. Ponga un mínimo en Editar insumo.' : '') + '</div></div><b>' + x.cant + ' ' + UI.esc(x.i.unidad) + '</b></div>'; }).join('') + '</div>' +
           (total ? '<p class="ayuda">Total aprox.: ' + UI.esc(UI.dinero(Math.round(total * 100) / 100)) + '</p>' : '') +
           (g.tel ? '<button class="btn bloque" type="button" data-wa="' + n + '">💬 Enviar por WhatsApp</button>' : '<button class="btn secundario bloque" type="button" data-copiar="' + n + '">📋 Copiar lista</button><p class="ayuda">Ponga el WhatsApp del proveedor en Editar insumo para enviarlo directo.</p>') + '</div>';
       }).join('');
@@ -132,6 +132,7 @@
         '<div class="campo"><label for="ins-unidad">Unidad</label><input class="entrada" id="ins-unidad" name="unidad" maxlength="15" placeholder="presa, kg, litro, unidad" value="' + UI.esc(i.unidad) + '"></div>' +
         '<div class="fila-campos fila-dos"><div class="campo"><label for="ins-min">Mínimo (aviso)</label><input class="entrada" id="ins-min" name="minimo" inputmode="decimal" placeholder="Ej. 5" value="' + UI.esc(i.minimo) + '"><span class="ayuda">Le avisamos cuando quede esta cantidad o menos.</span></div>' +
         (nuevo ? '<div class="campo"><label for="ins-stock">Cantidad inicial</label><input class="entrada" id="ins-stock" name="stock" inputmode="decimal" placeholder="0"><span class="ayuda">Lo que hay hoy.</span></div>' : '') + '</div>' +
+        '<div class="campo"><label for="ins-ideal">Cantidad ideal (opcional)</label><input class="entrada" id="ins-ideal" name="ideal" inputmode="decimal" placeholder="Ej. 20" value="' + UI.esc(i.ideal > 0 ? i.ideal : '') + '"><span class="ayuda">Cuánto quiere tener después de comprar. La lista de compras pedirá hasta esta cantidad.</span></div>' +
         (locales.length > 1 ? '<div class="campo"><label for="ins-local">Local</label><select class="entrada" id="ins-local" name="local_id"' + (nuevo ? '' : ' disabled') + '>' +
         locales.map(function (l) { return '<option value="' + UI.esc(l.id) + '"' + (l.id === i.local_id ? ' selected' : '') + '>' + UI.esc(l.nombre) + '</option>'; }).join('') + '</select></div>'
           : '<input type="hidden" id="ins-local" name="local_id" value="' + UI.esc(i.local_id || (locales[0] || {}).id || '') + '">') +
@@ -146,6 +147,10 @@
         enviar.minimo = cantidadInventarioUI(enviar.minimo, true);
         enviar.costo = String(enviar.costo || '').trim() === '' ? '' : UI.numero(enviar.costo);
         if (enviar.costo !== '' && !(enviar.costo >= 0)) { UI.aviso('Costo no válido.', 'error'); return false; }
+        /* 3.1.63: cantidad ideal (vacía = se usa el factor de la lista de compras) */
+        enviar.ideal = String(enviar.ideal || '').trim() === '' ? '' : cantidadInventarioUI(enviar.ideal, false);
+        if (enviar.ideal !== '' && (!(enviar.ideal >= 0) || (enviar.ideal > 0 && !(enviar.ideal > enviar.minimo)))) { UI.aviso(!(enviar.ideal >= 0) ? 'Cantidad ideal no válida.' : 'La cantidad ideal debe ser mayor que el mínimo.', 'error'); return false; }
+        if (enviar.ideal === 0) enviar.ideal = '';
         if (nuevo) enviar.stock = cantidadInventarioUI(enviar.stock, true);
         var malo = !enviar.nombre ? 'Escriba el nombre.' : !(enviar.minimo >= 0) ? 'Mínimo no válido.' : (nuevo && !(enviar.stock >= 0)) ? 'Cantidad no válida.' : !enviar.local_id ? 'Elija el local.' : '';
         if (malo) { UI.aviso(malo, 'error'); return false; }
@@ -181,6 +186,14 @@
   function guardarPendiente(p) { global.localStorage.setItem(claveMovimiento(), JSON.stringify(p)); }
   function borrarPendiente(p) { var actual = pendienteMovimiento(); if (actual && actual.op_id === p.op_id) global.localStorage.removeItem(claveMovimiento()); }
   var enviandoMovimiento = false;
+  /* 3.1.63: un conteo que difiere mucho de lo que decía el sistema avisa al momento (más de 20 % y al menos 1 unidad). */
+  function conteoDiferente(p, res) {
+    var dif = Number(res.diferencia), contado = Number(p.cantidad);
+    if (!isFinite(dif) || !isFinite(contado)) return '';
+    var antes = Math.round((contado - dif) * 1000) / 1000, abs = Math.abs(dif);
+    if (!(antes > 0) || abs < 1 || abs / antes <= 0.2) return '';
+    return '⚠️ ' + p.nombre + ': el sistema decía ' + antes + ' y contó ' + contado + ' (' + (dif > 0 ? 'sobran ' : 'faltan ') + abs + ' ' + p.unidad + '). Revise si hubo merma o una salida sin anotar.';
+  }
   async function enviarMovimiento(boton, p) {
     if (enviandoMovimiento) return;
     enviandoMovimiento = true;
@@ -193,7 +206,9 @@
           borrarPendiente(p);
           insumos = r.insumos || insumos;
           var res = r.resultado || {};
+          var difGrande = !res.repetido && p.tipo === 'conteo' ? conteoDiferente(p, res) : '';
           UI.aviso(res.repetido ? 'Movimiento ya registrado. No se duplicó.' : p.tipo === 'conteo' ? 'Conteo guardado. Diferencia: ' + (res.diferencia > 0 ? '+' : '') + res.diferencia + ' ' + p.unidad : 'Guardado. Ahora hay ' + res.stock + ' ' + p.unidad + '.', 'ok');
+          if (difGrande) UI.aviso(difGrande, 'error');
           pintar();
         } catch (err) {
           if (['VALIDACION','UNIDAD_INSUMO','INSUMO_INACTIVO'].indexOf(err.codigo) >= 0) { borrarPendiente(p); UI.error('No se guardó', err.message); }

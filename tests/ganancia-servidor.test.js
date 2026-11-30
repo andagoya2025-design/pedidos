@@ -2,19 +2,21 @@
 // 3.1.62 — Ganancia real (servidor): ventas − costo de recetas, por plato y por día, cobertura, mermas y clasificación. Datos ficticios.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const gs=fs.readFileSync('servidor/Codigo.gs','utf8');
-const a=gs.indexOf('/* >>> 3.1.62 ganancia real */'),b=gs.indexOf('/* <<< 3.1.62 ganancia real */');
+const a=gs.indexOf('/* >>> 3.1.63 alertas de precio */'),b=gs.indexOf('/* <<< 3.1.62 ganancia real */');
 assert.ok(a>=0&&b>a);
 const codigo=gs.slice(a,b);
 const redondear=n=>Math.round((Number(n)+Number.EPSILON)*100)/100;
 function entorno(){
- const ins=(id,l,n,c)=>({id,local_id:l,nombre:n,unidad:'kg',costo:c});
+ const hoy=new Date(),hace=d=>new Date(Date.now()-d*86400000);
+ const ins=(id,l,n,c,extra)=>Object.assign({id,local_id:l,nombre:n,unidad:'kg',costo:c,costo_anterior:'',costo_cambio:''},extra||{});
  const T={
   pedidos:[
    {id:'PD1',local_id:'L1',estado:'Entregado',dia_trabajo:'2026-11-27'},
    {id:'PD2',local_id:'L2',estado:'Entregado',dia_trabajo:'2026-11-28'},
    {id:'PD3',local_id:'L1',estado:'Anulado',dia_trabajo:'2026-11-27'},
    {id:'PD4',local_id:'L1',estado:'Entregado',dia_trabajo:'2026-11-20'}],
-  insumos:[ins('IP1','L1','Pollo',4),ins('IP2','L2','Pollo',5),ins('IA1','L1','Arroz',1),ins('IS1','L1','Sal','')],
+  insumos:[ins('IP1','L1','Pollo',4,{costo_anterior:3.5,costo_cambio:hoy}),ins('IP2','L2','Pollo',5,{costo_anterior:4,costo_cambio:hace(10)}),ins('IA1','L1','Arroz',1,{costo_anterior:1.5,costo_cambio:hoy}),ins('IS1','L1','Sal',''),ins('IQ1','L1','Queso',3,{costo_anterior:2,costo_cambio:hace(60)}),ins('IC1','L1','Cebolla',2,{costo_anterior:2.5,costo_cambio:hoy})],
+  platos:[{id:'P1',nombre:'Seco de pollo'},{id:'P2',nombre:'Encebollado'}],
   recetas_plato:[
    {plato_id:'P1',insumo_id:'IP1',cantidad:0.25},{plato_id:'P1',insumo_id:'IA1',cantidad:0.2},
    {plato_id:'P2',insumo_id:'IA1',cantidad:1},
@@ -46,7 +48,7 @@ function entorno(){
  };
  const dep={leerConfig_:()=>({}),diaTrabajo_:d=>d.toISOString().slice(0,10),fechaDia_:s=>new Date(s+'T00:00:00Z'),
   fallo_:(m,c)=>Object.assign(Error(m),{codigo:c}),localDeSesion_:(ctx,l)=>ctx.sesion.rol==='dueno'?(l||'TODOS'):ctx.sesion.local_id,
-  leerTabla_:n=>{assert.ok(T[n],'hoja '+n);return T[n]},ymd_:v=>String(v),numero_:v=>Number(v)||0,redondear_:redondear,
+  leerTabla_:n=>{assert.ok(T[n],'hoja '+n);return T[n]},ymd_:v=>v instanceof Date?v.toISOString().slice(0,10):String(v),numero_:v=>Number(v)||0,redondear_:redondear,
   claveComparar_:v=>String(v||'').trim().toLowerCase()};
  const f=new Function(...Object.keys(dep),codigo+';return accionGananciaReporte_')(...Object.values(dep));
  const ctxD={sesion:{usuario:'jefe',rol:'dueno'}};
@@ -113,5 +115,16 @@ test('ganancia: solo lee (no escribe) y está registrada solo para el dueño; el
  assert.doesNotMatch(codigo,/agregarFilas_|actualizarCampos_|setValue|appendRow|setProperty/);
  assert.match(gs,/gananciaReporte:\s+\{ tipo: 'dueno',\s+fn: accionGananciaReporte_ \}/);
  assert.match(gs,/fila: \[otroId, destino, ins\.nombre, ins\.unidad, cant, numero_\(ins\.minimo\), true/);
- assert.match(gs,/APP_VERSION = '3\.1\.39'/);assert.match(gs,/APP_VERSION_NUM = 30139/);
+ assert.match(gs,/APP_VERSION = '3\.1\.40'/);assert.match(gs,/APP_VERSION_NUM = 30140/);
+});
+test('alertas de precio: solo subidas de los últimos 45 días, con los platos que usan el insumo',()=>{
+ const e=entorno(),a=e.pedir({...R,local_id:'TODOS'}).alertas_precio;
+ // Pollo L1 3.5→4 (+14.3 %), Pollo L2 4→5 (+25 %); Arroz bajó (no alerta); Queso hace 60 días (no); Cebolla bajó (no)
+ assert.deepEqual(a.map(x=>[x.nombre,x.anterior,x.actual,x.porcentaje]),[['Pollo',4,5,25],['Pollo',3.5,4,14.3]]);
+ assert.deepEqual(a[0].platos,['Seco de pollo']);assert.ok(typeof a[0].fecha==='string'&&a[0].fecha.length===10);
+ const l1=e.pedir({...R,local_id:'L1'}).alertas_precio;assert.deepEqual(l1.map(x=>x.actual),[4]);
+});
+test('alertas de precio: sin cambios de costo no hay alertas',()=>{
+ const e=entorno();e.T.insumos.forEach(i=>{i.costo_anterior='';i.costo_cambio='';});
+ assert.deepEqual(e.pedir({...R,local_id:'TODOS'}).alertas_precio,[]);
 });

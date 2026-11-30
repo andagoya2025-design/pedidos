@@ -88,6 +88,9 @@ jobs:
       - name: Reportes, ganancia real por periodo y por plato
         run: node tests/navegador-ganancia.cjs
 
+      - name: Inventario, cantidad ideal por insumo y aviso de conteo con gran diferencia
+        run: node tests/navegador-ideal.cjs
+
       - name: Alerta de ayuda en la app de la administración (banda roja, Atendido)
         run: node tests/navegador-ayuda-admin.cjs
 

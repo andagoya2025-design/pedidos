@@ -1,5 +1,5 @@
 'use strict';
-// 3.1.62 — Reportes: «Ganancia real» (por periodo y por plato, mermas, clasificación) y qué pasa si el servidor aún no la tiene. Datos ficticios.
+// 3.1.62/63 — Reportes: «Ganancia real» (por periodo y por plato, mermas, clasificación) y qué pasa si el servidor aún no la tiene. Datos ficticios.
 const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium,webkit,devices}=require('playwright');
 const read=p=>fs.readFileSync(p,'utf8');
 const GAN={desde:'2026-11-25',hasta:'2026-11-28',local:'TODOS',
@@ -14,6 +14,7 @@ const GAN={desde:'2026-11-25',hasta:'2026-11-28',local:'TODOS',
   {plato_id:'P4',nombre:'Plato caro',vendidos:1,ventas:5,sin_receta:false,costo_incompleto:false,costo:8,ganancia:-3,margen:-60,clase:null},
   {plato_id:'P8',nombre:'Ensalada',vendidos:1,ventas:2,sin_receta:false,costo_incompleto:true,costo:null,ganancia:null,margen:null,clase:null},
   {plato_id:'P3',nombre:'Churrasco',vendidos:2,ventas:13,sin_receta:true,costo_incompleto:false,costo:null,ganancia:null,margen:null,clase:null}],
+ alertas_precio:[{nombre:'Pollo',unidad:'kg',anterior:3.5,actual:4,porcentaje:14.3,fecha:'2026-11-28',platos:['Seco de pollo']}],
  merma:{total:9,salidas:8,faltante:1,costo_teorico:12.2,porcentaje_faltante:8.2,items:[{nombre:'Pollo',unidad:'kg',salidas:2,faltante:0,valor:8,sin_costo:false},{nombre:'Arroz',unidad:'kg',salidas:0,faltante:1,valor:1,sin_costo:false}]}};
 const REP={desde:'2026-11-25',hasta:'2026-11-28',hoy:'2026-11-28',totales:{pedidos:0,ventas:0,ticket_promedio:0,minutos_entrega:null,efectivo:0,transferencia:0,envio:0,anulados:0},horas:[],dias:[],platos:[],por_local:[],motorizados:[],cajeros:[]};
 async function caso(engine,device,label){
@@ -32,6 +33,7 @@ async function caso(engine,device,label){
     let t=await txt();
     assert.match(t,/Ganancia real/,label+': título');assert.match(t,/Ventas[\s\S]*51[.,]50/,label+': ventas');assert.match(t,/Costo de insumos[\s\S]*13[.,]65/,label+': costo');assert.match(t,/Ganancia[\s\S]*22[.,]85/,label+': ganancia');assert.match(t,/63 %/,label+': margen');
     assert.match(t,/Cuenta el 71 % de sus ventas/,label+': dice cuánto de las ventas está cubierto');
+    assert.match(t,/Subieron de precio[\s\S]*Pollo[\s\S]*3[.,]50[\s\S]*4[.,]00[\s\S]*\+14,3 %[\s\S]*Afecta: Seco de pollo/,label+': avisa los insumos que subieron de precio y qué platos afectan');
     assert.match(t,/1 plato\(s\) sin receta: Churrasco/,label+': avisa los platos sin receta');assert.match(t,/1 plato\(s\) con insumos sin costo: Ensalada/,label+': avisa los platos sin costo');
     const llam=await page.evaluate(()=>window.__llamadas.filter(x=>x.a==='gananciaReporte'));
     assert.equal(llam.length,1,label+': una consulta');assert.deepEqual(llam[0].d,{desde:'2026-11-25',hasta:'2026-11-28',local_id:'TODOS'},label+': pide el mismo periodo del reporte');
@@ -63,7 +65,7 @@ async function caso(engine,device,label){
     // sin ventas
     await page.evaluate(()=>{window.__falla=false;window.__GAN=Object.assign({},window.__GAN,{totales:{ventas:0,ventas_cubiertas:0,cobertura:null,costo:0,ganancia:0,margen:null},dias:[],platos:[]});});
     await page.evaluate(()=>window.APP.vistas.reportes.pintar(document.getElementById('m')));
-    await page.locator('#rp-ganancia .ayuda').waitFor();
+    await page.locator('#rp-ganancia p.ayuda').waitFor();
     assert.match(await txt(),/No hay ventas en estas fechas/,label+': sin ventas');
     assert.deepEqual(errores,[],label+': sin errores de consola');
   }finally{await browser.close()}
