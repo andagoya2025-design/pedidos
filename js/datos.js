@@ -28,11 +28,13 @@
       var t = this._todo(); t[k] = v;
       try { global.localStorage.setItem(CLAVE_MEMORIA, JSON.stringify(t)); } catch (e) { /* modo privado: se sigue sin memoria */ }
     },
-    /* Al cerrar sesión: se borra todo menos el tema (claro/oscuro) del equipo. */
+    /* Al cerrar sesión: se borra todo menos las preferencias del equipo (tema claro/oscuro, sonido/voz/volumen y la lista de compras).
+       3.1.61: la voz configurada queda hasta que la persona la cambie. */
     limpiarSesion: function () {
-      var tema = this.leer('tema');
+      var conservar = ['tema', 'sonido_pedidos', 'modo_avisos', 'volumen_voz', 'cliente_modo_avisos', 'cliente_volumen_voz', 'compras_factor'], previo = this._todo(), guardado = {};
+      conservar.forEach(function (k) { if (previo[k] !== undefined && previo[k] !== null && previo[k] !== '') guardado[k] = previo[k]; });
       try { global.localStorage.removeItem(CLAVE_MEMORIA); } catch (e) {}
-      if (tema) this.guardar('tema', tema);
+      Object.keys(guardado).forEach(function (k) { MEMORIA.guardar(k, guardado[k]); });
     }
   };
   global.APP_MEMORIA = MEMORIA;

@@ -57,6 +57,7 @@
           '<div class="item-titulo">' + UI.esc(i.nombre) + (i.activo ? '' : ' <span class="etiqueta mal">Inactivo</span>') + '</div>' +
           '<div class="item-sub">' + [APP.local === 'TODOS' ? UI.esc(i.local) : '', i.costo !== '' ? UI.esc(UI.dinero(i.costo)) + ' c/' + UI.esc(i.unidad) : '', i.proveedor ? 'Prov.: ' + UI.esc(i.proveedor) : ''].filter(String).join(' · ') + '</div></div>' +
           '<div class="insumo-stock"><b>' + i.stock + '</b><span>' + UI.esc(i.unidad) + ' · mín. ' + i.minimo + '</span></div></div>' +
+          (i.stock < 0 ? '<p class="ayuda aviso-negativo" style="color:var(--error);margin:6px 0 0">⚠️ Revise: hay menos de lo que dice el sistema. Haga un conteo.</p>' : '') +
           '<div class="insumo-botones"><button class="btn chico" type="button" data-mov="compra" data-id="' + UI.esc(i.id) + '">＋ Compra</button>' +
           '<button class="btn secundario chico" type="button" data-mov="mas" data-id="' + UI.esc(i.id) + '">⋯ Más</button></div></div>';
       }).join('') + '</div>' : UI.vacio('📦', soloBajos ? 'Nada bajo el mínimo. 👍' : busca ? 'No hay insumos con ese nombre.' : (APP.sesion.rol === 'dueno' ? 'Aún no hay insumos. Toque «Nuevo insumo».' : 'Aún no hay insumos en su local.')));
@@ -64,32 +65,57 @@
     var bc = UI.$('#btn-compras', c); if (bc) bc.addEventListener('click', listaCompras);
   }
 
-  /* 3.1.3: lista de compras de lo que está bajo el mínimo, por proveedor, lista para WhatsApp. */
+  /* 3.1.61: lista de compras configurable: «comprar hasta X veces el mínimo» (se recuerda en este equipo). */
+  function factorCompras() {
+    var f = Number(global.APP_MEMORIA && global.APP_MEMORIA.leer('compras_factor'));
+    return f >= 1 && f <= 10 ? f : 2;
+  }
   function listaCompras() {
-    var bajos = insumos.filter(function (i) { return i.activo && i.bajo && (APP.local === 'TODOS' || i.local_id === APP.local); });
-    var grupos = {};
-    bajos.forEach(function (i) {
-      var k = (i.proveedor || 'Sin proveedor') + '|' + (i.proveedor_tel || '') + '|' + i.local_id;
-      var pedir = Math.max(Math.ceil(i.minimo * 2 - i.stock), 1);
-      (grupos[k] = grupos[k] || { proveedor: i.proveedor || 'Sin proveedor', tel: i.proveedor_tel, local: i.local, items: [] }).items.push({ i: i, cant: pedir });
-    });
-    var ks = Object.keys(grupos), neg = (APP.publico && APP.publico.negocio_nombre) || '';
+    var ks = [], grupos = {}, neg = (APP.publico && APP.publico.negocio_nombre) || '';
+    function armar() {
+      var f = factorCompras();
+      var bajos = insumos.filter(function (i) { return i.activo && i.bajo && (APP.local === 'TODOS' || i.local_id === APP.local); });
+      grupos = {};
+      bajos.forEach(function (i) {
+        var k = (i.proveedor || 'Sin proveedor') + '|' + (i.proveedor_tel || '') + '|' + i.local_id;
+        var pedir = Math.max(Math.ceil(i.minimo * f - i.stock), 1);
+        (grupos[k] = grupos[k] || { proveedor: i.proveedor || 'Sin proveedor', tel: i.proveedor_tel, local: i.local, items: [] }).items.push({ i: i, cant: pedir });
+      });
+      ks = Object.keys(grupos);
+    }
     function texto(g) {
       return 'Hola' + (g.proveedor !== 'Sin proveedor' ? ' ' + g.proveedor : '') + ', le escribo de ' + neg + (g.local ? ' (' + g.local + ')' : '') + '. Necesito:\n' +
         g.items.map(function (x) { return '- ' + x.i.nombre + ': ' + x.cant + ' ' + x.i.unidad; }).join('\n') + '\n¿Me confirma precio y hora de entrega? Gracias.';
     }
-    UI.ventana({
-      icono: '🛒', titulo: 'Lista de compras', texto: 'Lo que está en o bajo el mínimo. Se sugiere comprar hasta el doble del mínimo.',
-      html: ks.map(function (k, n) {
+    function pintarGrupos() {
+      armar();
+      return ks.map(function (k, n) {
         var g = grupos[k], total = g.items.reduce(function (s, x) { return s + (x.i.costo !== '' ? x.i.costo * x.cant : 0); }, 0);
         return '<div class="tarjeta compra-grupo"><h4>' + UI.esc(g.proveedor) + (APP.local === 'TODOS' && g.local ? ' <small>· ' + UI.esc(g.local) + '</small>' : '') + '</h4><div class="lista">' +
-          g.items.map(function (x) { return '<div class="item"><div class="item-cuerpo"><div class="item-titulo">' + UI.esc(x.i.nombre) + '</div><div class="item-sub">Hay ' + x.i.stock + ' · mín. ' + x.i.minimo + '</div></div><b>' + x.cant + ' ' + UI.esc(x.i.unidad) + '</b></div>'; }).join('') + '</div>' +
+          g.items.map(function (x) { return '<div class="item"><div class="item-cuerpo"><div class="item-titulo">' + UI.esc(x.i.nombre) + '</div><div class="item-sub">Hay ' + x.i.stock + ' · mín. ' + x.i.minimo + (x.i.minimo <= 0 ? ' · Sin mínimo: se sugiere 1. Ponga un mínimo en Editar insumo.' : '') + '</div></div><b>' + x.cant + ' ' + UI.esc(x.i.unidad) + '</b></div>'; }).join('') + '</div>' +
           (total ? '<p class="ayuda">Total aprox.: ' + UI.esc(UI.dinero(Math.round(total * 100) / 100)) + '</p>' : '') +
           (g.tel ? '<button class="btn bloque" type="button" data-wa="' + n + '">💬 Enviar por WhatsApp</button>' : '<button class="btn secundario bloque" type="button" data-copiar="' + n + '">📋 Copiar lista</button><p class="ayuda">Ponga el WhatsApp del proveedor en Editar insumo para enviarlo directo.</p>') + '</div>';
-      }).join(''),
+      }).join('');
+    }
+    UI.ventana({
+      icono: '🛒', titulo: 'Lista de compras', texto: 'Lo que está en o bajo el mínimo. Elija hasta cuántas veces el mínimo comprar.',
+      html: '<div class="campo"><label for="cf-factor">Comprar hasta (veces el mínimo)</label><input class="entrada" id="cf-factor" inputmode="decimal" maxlength="4" value="' + UI.esc(String(factorCompras()).replace('.', ',')) + '" placeholder="Ej. 2"><p class="ayuda" id="cf-error" role="alert" style="color:var(--error);margin:4px 0 0"></p></div><div id="cf-lista">' + pintarGrupos() + '</div>',
       alAbrir: function (v) {
-        UI.$$('[data-wa]', v).forEach(function (b) { b.addEventListener('click', function () { var g = grupos[ks[Number(b.getAttribute('data-wa'))]]; UI.abrirWhatsApp(g.tel, texto(g)); }); });
-        UI.$$('[data-copiar]', v).forEach(function (b) { b.addEventListener('click', function () { UI.copiar(texto(grupos[ks[Number(b.getAttribute('data-copiar'))]])); }); });
+        var lista = UI.$('#cf-lista', v), caja = UI.$('#cf-factor', v), err = UI.$('#cf-error', v);
+        function repintar() { lista.innerHTML = pintarGrupos(); }
+        caja.addEventListener('input', function () {
+          var f = Number(String(caja.value).replace(',', '.'));
+          if (!(f >= 1 && f <= 10)) { err.textContent = 'Escriba un número entre 1 y 10.'; return; }
+          err.textContent = '';
+          if (global.APP_MEMORIA) global.APP_MEMORIA.guardar('compras_factor', Math.round(f * 100) / 100);
+          repintar();
+        });
+        lista.addEventListener('click', function (e) {
+          var w = e.target.closest ? e.target.closest('[data-wa],[data-copiar]') : null;
+          if (!w) return;
+          if (w.hasAttribute('data-wa')) { var g = grupos[ks[Number(w.getAttribute('data-wa'))]]; UI.abrirWhatsApp(g.tel, texto(g)); }
+          else UI.copiar(texto(grupos[ks[Number(w.getAttribute('data-copiar'))]]));
+        });
       },
       botones: [{ texto: 'Cerrar', valor: null, clase: 'secundario' }]
     });
