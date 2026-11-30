@@ -21,7 +21,7 @@
         '<details class="otras-fechas"><summary>📅 Otras fechas <span id="rp-rango"></span></summary>' +
         '<form class="fila-campos" id="rp-form"><div class="campo"><label for="rp-desde">Desde</label><input class="entrada" id="rp-desde" type="date" value="' + rango.desde + '"></div>' +
         '<div class="campo"><label for="rp-hasta">Hasta</label><input class="entrada" id="rp-hasta" type="date" value="' + rango.hasta + '"></div></form></details>' +
-        '<div id="rp-cuerpo">' + UI.esqueleto(4) + '</div>';
+        '<div id="rp-ganancia"></div><div id="rp-cuerpo">' + UI.esqueleto(4) + '</div>';
       UI.$$('[data-r]', cont).forEach(function (b) {
         b.addEventListener('click', function () {
           var r = rapido(b.getAttribute('data-r'));
@@ -65,6 +65,7 @@
       UI.$$('#rp-rapidos [data-r]').forEach(function (b) { var q = rapido(b.getAttribute('data-r')), si = !marcado && q[0] === r.desde && q[1] === r.hasta; if (si) marcado = true; b.setAttribute('aria-selected', String(si)); });
       var rg = UI.$('#rp-rango'); if (rg) rg.textContent = marcado ? '' : '· ' + (r.desde === r.hasta ? r.desde : r.desde + ' a ' + r.hasta);
       if (UI.$('#rp-cuerpo')) pintar(r);
+      gananciaCargar(); /* 3.1.62 */
     } catch (err) {
       if (UI.$('#rp-cuerpo')) UI.$('#rp-cuerpo').innerHTML = '<div class="banda error">⚠️ <span>' + UI.esc(err.message) + '</span></div>';
     }
@@ -90,6 +91,92 @@
       UI.aviso('Archivo listo: ' + (r.filas.length - 1) + ' pedidos.', 'ok');
     } catch (err) { UI.error('No se pudo exportar', err.message); }
   }
+
+  /* >>> 3.1.62 ganancia real */
+  /* Ganancia real: ventas menos el costo de los insumos de cada receta, por día y por plato; mermas y clasificación del menú. */
+  var gan = null, ganOrden = 'ganancia';
+  var CLASES = { estrella: ['⭐ Estrellas', 'Venden mucho y dejan buena ganancia. Protéjalas y destáquelas.'], caballo: ['🐴 Caballos de batalla', 'Venden mucho pero dejan poca ganancia. Pruebe subir el precio o ajustar la porción.'],
+    acertijo: ['🧩 Acertijos', 'Dejan buena ganancia pero se piden poco. Anímelos con foto, descripción o una sugerencia del personal.'], perro: ['🐕 Perros', 'Se piden poco y dejan poca ganancia. Cambie algo o considere quitarlos.'] };
+  function pct(n) { return n === null || n === undefined ? '—' : n + ' %'; }
+  async function gananciaCargar() {
+    var c = UI.$('#rp-ganancia');
+    if (!c) return;
+    c.innerHTML = '<div class="tarjeta" style="margin-bottom:14px"><h3 style="margin-top:0">💰 Ganancia real</h3>' + UI.esqueleto(2) + '</div>';
+    try {
+      gan = await DATOS.pedir('gananciaReporte', { desde: rango.desde, hasta: rango.hasta, local_id: APP.local });
+      if (UI.$('#rp-ganancia')) gananciaPintar();
+    } catch (err) {
+      if (UI.$('#rp-ganancia')) UI.$('#rp-ganancia').innerHTML = '<div class="tarjeta" style="margin-bottom:14px"><h3 style="margin-top:0">💰 Ganancia real</h3><p class="ayuda" style="margin:0">No se pudo calcular la ganancia. Si acaba de actualizar la aplicación, publique también la versión nueva del servidor (script 3.1.39).<br>' + UI.esc(err.message || '') + '</p></div>';
+    }
+  }
+  function gananciaPintar() {
+    var c = UI.$('#rp-ganancia'), g = gan, t = g.totales;
+    if (!c || !g) return;
+    var medidos = g.platos.filter(function (x) { return x.ganancia !== null; }), sinReceta = g.platos.filter(function (x) { return x.sin_receta; }), incompletos = g.platos.filter(function (x) { return x.costo_incompleto; });
+    var orden = { ganancia: function (x) { return x.ganancia; }, margen: function (x) { return x.margen; }, vendidos: function (x) { return x.vendidos; } }[ganOrden];
+    var lista = g.platos.slice().sort(function (a, b) {
+      var va = ganOrden === 'vendidos' ? a.vendidos : orden(a), vb = ganOrden === 'vendidos' ? b.vendidos : orden(b);
+      return (vb === null ? -1e12 : vb) - (va === null ? -1e12 : va);
+    });
+    var html = '<div class="tarjeta" style="margin-bottom:14px"><h3 style="margin-top:0">💰 Ganancia real</h3>';
+    if (!t.ventas) {
+      html += '<p class="ayuda" style="margin:0">No hay ventas en estas fechas.</p></div>';
+      c.innerHTML = html; return;
+    }
+    html += '<div class="cifras">' + cifra('Ventas', UI.esc(UI.dinero(t.ventas))) + cifra('Costo de insumos', UI.esc(UI.dinero(t.costo))) +
+      cifra('Ganancia', signo(t.ganancia), t.ganancia < 0 ? '' : 'destacada') + cifra('Margen', UI.esc(pct(t.margen))) + '</div>';
+    html += '<p class="ayuda" style="margin:8px 0 0">' + (t.cobertura === null ? '' : 'Cuenta el ' + t.cobertura + ' % de sus ventas (' + UI.esc(UI.dinero(t.ventas_cubiertas)) + ' de ' + UI.esc(UI.dinero(t.ventas)) + '): los platos sin receta o sin costo no se incluyen. ') + 'No incluye el costo de extras ni del envío.</p>';
+    if (sinReceta.length || incompletos.length) {
+      html += '<div class="banda aviso" style="margin-top:10px">⚠️ <span>' + (sinReceta.length ? sinReceta.length + ' plato(s) sin receta: ' + UI.esc(sinReceta.slice(0, 5).map(function (x) { return x.nombre; }).join(', ')) + (sinReceta.length > 5 ? ' y ' + (sinReceta.length - 5) + ' más' : '') + '. No descuentan inventario ni entran en la ganancia. ' : '') +
+        (incompletos.length ? incompletos.length + ' plato(s) con insumos sin costo: ' + UI.esc(incompletos.slice(0, 5).map(function (x) { return x.nombre; }).join(', ')) + '. Ponga el costo en Inventario → Editar.' : '') + '</span></div>';
+    }
+    if (g.dias.length > 1) html += '<h4 style="margin:14px 0 6px">Ganancia por día</h4>' + barras(g.dias, function (d) { return d.dia.slice(8, 10) + '/' + d.dia.slice(5, 7); }, function (d) { return Math.max(d.ganancia, 0); }, function (d) { return UI.dinero(d.ganancia); });
+    html += '<h4 style="margin:14px 0 6px">Por plato, ordenados por</h4><div class="filtros" id="gn-orden">' + [['ganancia', 'Ganancia'], ['margen', 'Margen'], ['vendidos', 'Vendidos']].map(function (x) {
+      return '<button class="pestana" type="button" data-o="' + x[0] + '" aria-selected="' + (ganOrden === x[0]) + '">' + x[1] + '</button>';
+    }).join('') + '</div><div class="lista" id="gn-platos">' + lista.map(function (x, n) {
+      var der = x.ganancia === null ? '<span class="ayuda">' + (x.sin_receta ? 'Sin receta' : 'Falta costo') + '</span>' : '<b>' + signo(x.ganancia) + '</b>';
+      return '<button class="item" type="button" data-n="' + n + '" style="width:100%;text-align:left"' + (x.sin_receta || x.ganancia === null ? ' disabled' : '') + '><div class="item-cuerpo"><div class="item-titulo">' + UI.esc(x.nombre) + '</div><div class="item-sub">' + x.vendidos + (x.vendidos === 1 ? ' vendido · ' : ' vendidos · ') + UI.esc(UI.dinero(x.ventas)) + (x.margen === null ? '' : ' · margen ' + x.margen + ' %') + '</div></div>' + der + '</button>';
+    }).join('') + '</div>';
+    var haycl = g.platos.some(function (x) { return x.clase; });
+    html += '<h4 style="margin:14px 0 6px">Clasificación del menú</h4>' + (haycl ? Object.keys(CLASES).map(function (k) {
+      var nom = g.platos.filter(function (x) { return x.clase === k; }).map(function (x) { return x.nombre; });
+      return nom.length ? '<div style="margin:0 0 8px"><b>' + CLASES[k][0] + '</b> · ' + UI.esc(nom.join(', ')) + '<div class="ayuda" style="margin:2px 0 0">' + CLASES[k][1] + '</div></div>' : '';
+    }).join('') : '<p class="ayuda" style="margin:0">Se necesitan al menos 4 platos con receta y costo completo, con ventas en estas fechas.</p>');
+    var m = g.merma;
+    html += '<h4 style="margin:14px 0 6px">Pérdidas y mermas</h4>';
+    if (!m.items.length) html += '<p class="ayuda" style="margin:0">No hubo salidas ni faltantes de conteo en estas fechas.</p>';
+    else {
+      html += '<div class="cifras">' + cifra('Salidas (daño, consumo)', UI.esc(UI.dinero(m.salidas))) + cifra('Faltante en conteos', UI.esc(UI.dinero(m.faltante))) + '</div>';
+      if (m.porcentaje_faltante !== null && m.porcentaje_faltante > 5) html += '<div class="banda error" style="margin-top:10px">📉 <span>El faltante en conteos es el ' + String(m.porcentaje_faltante).replace('.', ',') + ' % de lo que debió gastarse según las ventas. Revise porciones, desperdicio y conteos.</span></div>';
+      html += '<div class="lista" style="margin-top:8px">' + m.items.map(function (x) {
+        return '<div class="item" style="min-height:48px"><div class="item-cuerpo"><div class="item-titulo">' + UI.esc(x.nombre) + '</div><div class="item-sub">' + [x.salidas ? 'Salidas ' + x.salidas + ' ' + UI.esc(x.unidad) : '', x.faltante ? 'Faltante ' + x.faltante + ' ' + UI.esc(x.unidad) : '', x.sin_costo ? 'sin costo' : ''].filter(String).join(' · ') + '</div></div><b>' + UI.esc(UI.dinero(x.valor)) + '</b></div>';
+      }).join('') + '</div>';
+    }
+    html += '<p class="ayuda" style="margin:8px 0 0">Los números usan el costo actual de cada insumo. Con costos de prueba, la ganancia sale equivocada.</p></div>';
+    c.innerHTML = html;
+    UI.$$('[data-o]', c).forEach(function (b) { b.addEventListener('click', function () { ganOrden = b.getAttribute('data-o'); gananciaPintar(); }); });
+    UI.$$('[data-n]', c).forEach(function (b) { b.addEventListener('click', function () { if (!b.disabled) gananciaPlato(lista[Number(b.getAttribute('data-n'))]); }); });
+  }
+  /* Desglose de un plato: qué insumos gasta cada unidad y cuánto cuestan. */
+  async function gananciaPlato(x) {
+    try {
+      var r = await Promise.all([DATOS.pedir('recetaListar', { plato_id: x.plato_id }), DATOS.pedir('insumosListar', { local_id: 'TODOS' })]);
+      var costos = {}, porNombre = {};
+      r[1].insumos.forEach(function (i) { costos[i.id] = i; if (APP.local === 'TODOS' || i.local_id === APP.local) porNombre[String(i.nombre).toLowerCase()] = i; });
+      var tot = 0, filas = r[0].items.map(function (it) {
+        var ins = costos[it.insumo_id] || {}; if (APP.local !== 'TODOS' && ins.local_id !== APP.local && porNombre[String(it.nombre).toLowerCase()]) ins = porNombre[String(it.nombre).toLowerCase()];
+        var sub = ins.costo === '' || ins.costo == null ? null : Math.round(it.cantidad * ins.costo * 100) / 100;
+        if (sub !== null) tot += sub;
+        return '<tr><td>' + UI.esc(it.nombre) + ' · ' + it.cantidad + ' ' + UI.esc(it.unidad) + '</td><td style="text-align:right">' + (sub === null ? 'sin costo' : UI.esc(UI.dinero(sub))) + '</td></tr>';
+      });
+      var unidad = x.vendidos ? x.ventas / x.vendidos : 0;
+      UI.ventana({ icono: '🧮', titulo: x.nombre, texto: 'Costo de cada unidad vendida.',
+        html: '<table style="width:100%;font-size:14px"><tr><td>Precio promedio vendido</td><td style="text-align:right">' + UI.esc(UI.dinero(unidad)) + '</td></tr>' + filas.join('') +
+          '<tr><td><b>Costo por plato</b></td><td style="text-align:right"><b>' + UI.esc(UI.dinero(tot)) + '</b></td></tr><tr><td><b>Ganancia por plato</b></td><td style="text-align:right"><b>' + signo(Math.round((unidad - tot) * 100) / 100) + '</b></td></tr></table>',
+        botones: [{ texto: 'Cerrar', valor: null, clase: 'secundario' }] });
+    } catch (err) { UI.error('No se pudo abrir', err.message); }
+  }
+  /* <<< 3.1.62 ganancia real */
 
   function barras(lista, etiqueta, valor, formato) {
     var max = Math.max.apply(null, lista.map(valor).concat([0])) || 1;

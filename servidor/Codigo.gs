@@ -18,10 +18,10 @@
  * ============================================================
  */
 
-var APP_VERSION = '3.1.38';
+var APP_VERSION = '3.1.39';
 // Marcador opaco, sin datos de pedidos. Una ejecución de Apps Script tiene su propio estado.
 var syncPendiente_ = false;
-var APP_VERSION_NUM = 30138; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
+var APP_VERSION_NUM = 30139; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
 var SESION_SEGUNDOS = 21600;  // 6 h; se renueva con cada uso
 var ROLES = ['dueno', 'cajero', 'motorizado'];
 
@@ -194,6 +194,7 @@ var ACCIONES = {
   entregaSali:        { tipo: 'sesion',  roles: ['motorizado'], fn: accionEntregaSali_ },
   entregaEntregado:   { tipo: 'sesion',  roles: ['motorizado'], fn: accionEntregaEntregado_ },
   reportes:           { tipo: 'dueno',   fn: accionReportes_ },
+  gananciaReporte:    { tipo: 'dueno',   fn: accionGananciaReporte_ },
   insumosListar:      { tipo: 'sesion',  roles: ['dueno', 'cajero'], fn: accionInsumosListar_ },
   insumoGuardar:      { tipo: 'dueno',   fn: accionInsumoGuardar_ },
   inventarioMovimiento:{ tipo: 'sesion', roles: ['dueno', 'cajero'], fn: accionInventarioMovimiento_ },
@@ -2898,6 +2899,114 @@ function accionEntregaEntregado_(data, ctx) {
   return rEnt;
 }
 
+/* >>> 3.1.62 ganancia real */
+/* ---------- 11.7b Ganancia real (dueño) ----------
+ * Ventas menos el costo de los insumos de cada receta, por plato y por día; pérdidas y mermas del inventario;
+ * clasificación de platos (estrellas, caballos, acertijos y perros). Solo lee: no cambia ninguna hoja.
+ * Los platos sin receta no se cuentan en la ganancia (se avisa la cobertura). No incluye el costo de extras ni del envío. */
+function accionGananciaReporte_(data, ctx) {
+  var cfg = leerConfig_();
+  var hasta = /^\d{4}-\d{2}-\d{2}$/.test(String(data.hasta || '')) ? String(data.hasta) : diaTrabajo_(new Date(), cfg);
+  var desde = /^\d{4}-\d{2}-\d{2}$/.test(String(data.desde || '')) ? String(data.desde) : hasta;
+  if (desde > hasta) throw fallo_('La fecha «desde» es posterior a «hasta».');
+  if ((fechaDia_(hasta, cfg) - fechaDia_(desde, cfg)) / 86400000 > 370) throw fallo_('Elija un rango de hasta un año.');
+  var local = localDeSesion_(ctx, data.local_id);
+
+  var pedidos = {};
+  leerTabla_('pedidos').forEach(function (p) {
+    var d = ymd_(p.dia_trabajo, cfg);
+    if (d < desde || d > hasta || String(p.estado) === 'Anulado' || (local !== 'TODOS' && String(p.local_id) !== local)) return;
+    pedidos[String(p.id)] = { local: String(p.local_id), dia: d };
+  });
+
+  var insumos = leerTabla_('insumos'), porId = {}, porLocalNombre = {};
+  insumos.forEach(function (i) { porId[String(i.id)] = i; porLocalNombre[String(i.local_id) + '|' + claveComparar_(i.nombre)] = i; });
+  var recetas = {};
+  leerTabla_('recetas_plato').forEach(function (r) {
+    if (numero_(r.cantidad) <= 0) return;
+    var k = String(r.plato_id); (recetas[k] = recetas[k] || []).push(r);
+  });
+  var memo = {};
+  function costoUnidad(platoId, localId) {
+    var k = platoId + '|' + localId;
+    if (memo[k]) return memo[k];
+    var total = 0, incompleto = false;
+    (recetas[platoId] || []).forEach(function (r) {
+      var base = porId[String(r.insumo_id)];
+      if (!base) { incompleto = true; return; }
+      var ins = String(base.local_id) === localId ? base : (porLocalNombre[localId + '|' + claveComparar_(base.nombre)] || base);
+      if (ins.costo === '' || ins.costo == null) { incompleto = true; return; }
+      total += numero_(r.cantidad) * numero_(ins.costo);
+    });
+    return (memo[k] = { costo: total, incompleto: incompleto });
+  }
+
+  var platos = {}, dias = {}, ventasTotal = 0, ventasCubiertas = 0, costoTeorico = 0;
+  leerTabla_('pedido_detalle').forEach(function (d) {
+    var p = pedidos[String(d.pedido_id)], cant = numero_(d.cantidad);
+    if (!p || cant <= 0) return;
+    var pid = String(d.plato_id || ''), k = pid || ('n:' + claveComparar_(d.nombre));
+    var x = platos[k] = platos[k] || { plato_id: pid, nombre: String(d.nombre), vendidos: 0, ventas: 0, costo: 0, incompleto: false, con_receta: !!(recetas[pid] && recetas[pid].length) };
+    var linea = numero_(d.total_linea);
+    x.vendidos += cant; x.ventas += linea; ventasTotal += linea;
+    if (!x.con_receta) return;
+    var c = costoUnidad(pid, p.local);
+    if (c.incompleto) { x.incompleto = true; return; } // sin costo de algún insumo: no se mezcla en los totales
+    x.costo += c.costo * cant; x.cubiertas = (x.cubiertas || 0) + linea;
+    ventasCubiertas += linea; costoTeorico += c.costo * cant;
+    var dd = dias[p.dia] = dias[p.dia] || { dia: p.dia, ventas: 0, costo: 0 };
+    dd.ventas += linea; dd.costo += c.costo * cant;
+  });
+
+  var lista = Object.keys(platos).map(function (k) { return platos[k]; });
+  var evaluables = lista.filter(function (x) { return x.con_receta && !x.incompleto && x.vendidos > 0; });
+  var unidadesEv = evaluables.reduce(function (s, x) { return s + x.vendidos; }, 0);
+  var gananciaEv = evaluables.reduce(function (s, x) { return s + (x.ventas - x.costo); }, 0); // evaluable = sin costo incompleto: todas sus ventas están en cubiertas
+  var promContribucion = unidadesEv ? gananciaEv / unidadesEv : 0;
+  var umbralPopular = evaluables.length ? 0.7 / evaluables.length : 0;
+  var salida = lista.map(function (x) {
+    var gan = (x.cubiertas || 0) - x.costo, clase = null, medible = x.con_receta && !x.incompleto;
+    if (evaluables.length >= 4 && x.con_receta && !x.incompleto && x.vendidos > 0) {
+      var popular = x.vendidos / unidadesEv >= umbralPopular, rentable = gan / x.vendidos >= promContribucion;
+      clase = popular ? (rentable ? 'estrella' : 'caballo') : (rentable ? 'acertijo' : 'perro');
+    }
+    return { plato_id: x.plato_id, nombre: x.nombre, vendidos: redondear_(x.vendidos), ventas: redondear_(x.ventas),
+      sin_receta: !x.con_receta, costo_incompleto: x.con_receta && x.incompleto,
+      costo: medible ? redondear_(x.costo) : null, ganancia: medible ? redondear_(gan) : null,
+      margen: medible && x.ventas > 0 ? Math.round(gan / x.ventas * 100) : null, clase: clase };
+  }).sort(function (a, b) { return (b.ganancia === null ? -1e12 : b.ganancia) - (a.ganancia === null ? -1e12 : a.ganancia); });
+
+  // Pérdidas y mermas: salidas con motivo y faltantes de conteo, valorados al costo actual del insumo.
+  var merma = {}, valSalidas = 0, valFaltante = 0;
+  leerTabla_('movimientos_inventario').forEach(function (m) {
+    var tipo = String(m.tipo), cant = numero_(m.cantidad);
+    if (!(m.fecha instanceof Date) || (local !== 'TODOS' && String(m.local_id) !== local)) return;
+    var dia = diaTrabajo_(m.fecha, cfg);
+    if (dia < desde || dia > hasta) return;
+    var faltante = tipo === 'conteo' && cant < 0, salio = tipo === 'salida' && cant < 0;
+    if (!faltante && !salio) return;
+    var ins = porId[String(m.insumo_id)] || {}, q = Math.abs(cant), valor = q * (ins.costo === '' || ins.costo == null ? 0 : numero_(ins.costo));
+    var k = String(m.insumo_id) + '|' + String(m.local_id);
+    var y = merma[k] = merma[k] || { nombre: String(ins.nombre || '¿?'), unidad: String(ins.unidad || ''), salidas: 0, faltante: 0, valor: 0, sin_costo: ins.costo === '' || ins.costo == null };
+    if (faltante) { y.faltante += q; valFaltante += valor; } else { y.salidas += q; valSalidas += valor; }
+    y.valor += valor;
+  });
+  var items = Object.keys(merma).map(function (k) { var y = merma[k]; return { nombre: y.nombre, unidad: y.unidad, salidas: Math.round(y.salidas * 1000) / 1000, faltante: Math.round(y.faltante * 1000) / 1000, valor: redondear_(y.valor), sin_costo: y.sin_costo }; })
+    .sort(function (a, b) { return b.valor - a.valor; }).slice(0, 10);
+
+  var gananciaTotal = ventasCubiertas - costoTeorico;
+  return { ok: true, data: {
+    desde: desde, hasta: hasta, local: local,
+    totales: { ventas: redondear_(ventasTotal), ventas_cubiertas: redondear_(ventasCubiertas), cobertura: ventasTotal > 0 ? Math.round(ventasCubiertas / ventasTotal * 100) : null,
+      costo: redondear_(costoTeorico), ganancia: redondear_(gananciaTotal), margen: ventasCubiertas > 0 ? Math.round(gananciaTotal / ventasCubiertas * 100) : null },
+    dias: Object.keys(dias).sort().map(function (k) { var d = dias[k]; return { dia: d.dia, ventas: redondear_(d.ventas), costo: redondear_(d.costo), ganancia: redondear_(d.ventas - d.costo) }; }),
+    platos: salida,
+    merma: { total: redondear_(valSalidas + valFaltante), salidas: redondear_(valSalidas), faltante: redondear_(valFaltante),
+      costo_teorico: redondear_(costoTeorico), porcentaje_faltante: costoTeorico > 0 ? Math.round(valFaltante / costoTeorico * 1000) / 10 : null, items: items }
+  } };
+}
+/* <<< 3.1.62 ganancia real */
+
 /* ---------- 11.7 Reportes (dueño) — todo se calcula de los detalles ---------- */
 
 function accionReportesBase_(data, ctx) {
@@ -3154,7 +3263,7 @@ function accionInventarioMovimiento_(data, ctx) {
         if (otro) {
           if (otro.stock === '' || otro.stock == null || !Number.isFinite(Number(otro.stock))) throw fallo_('Revise las existencias del destino.', 'INV_PENDIENTE');
           cambios.push(cambio(otro, r3(Number(otro.stock) + cant)));
-        } else cambios.push({ id: otroId, local: destino, unidad: claveComparar_(ins.unidad), antes: null, despues: cant, fila: [otroId, destino, ins.nombre, ins.unidad, cant, 0, true, ahora, ins.costo, ins.proveedor, ins.proveedor_tel] });
+        } else cambios.push({ id: otroId, local: destino, unidad: claveComparar_(ins.unidad), antes: null, despues: cant, fila: [otroId, destino, ins.nombre, ins.unidad, cant, numero_(ins.minimo), true, ahora, ins.costo, ins.proveedor, ins.proveedor_tel] });
         movs.push([idBase+'0', ahora, ins.local_id, ins.id, 'traspaso_salida', -cant, motivo, destino, u]);
         movs.push([idBase+'1', ahora, destino, otroId, 'traspaso_entrada', cant, motivo, String(ins.local_id), u]);
       }

@@ -85,6 +85,9 @@ jobs:
       - name: Inventario, aviso de stock negativo y lista de compras configurable
         run: node tests/navegador-compras.cjs
 
+      - name: Reportes, ganancia real por periodo y por plato
+        run: node tests/navegador-ganancia.cjs
+
       - name: Alerta de ayuda en la app de la administración (banda roja, Atendido)
         run: node tests/navegador-ayuda-admin.cjs
 
