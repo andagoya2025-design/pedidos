@@ -2,7 +2,7 @@
 // Service worker REAL en Chromium, origen local y datos ficticios; ninguna publicación ni conexión a Apps Script.
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),{execFileSync}=require('node:child_process'),{chromium}=require('playwright');
 const BASE='bf445362ecf1109b6c343acebcaf0f0fb50b7282',PUBLICADA='9cf4474154b6b8e312f6ecccefa0af696f0090e0';
-const stable='app-3.1.59-actualizacion',publicada='app-3.1.63-monitoreo-final',candidate='app-3.1.78-ideal',rollback='app-3.1.65-reversion-prueba';
+const stable='app-3.1.59-actualizacion',publicada='app-3.1.63-monitoreo-final',candidate='app-3.1.79-alcance-por-app',rollback='app-3.1.65-reversion-prueba';
 const html='<!doctype html><meta name="viewport" content="width=device-width"><title>Prueba PWA local</title><body>Prueba sin datos reales</body>';
 const fromGit=(p,ref)=>execFileSync('git',['show',ref+':'+p],{maxBuffer:8*1024*1024});
 const tipo=p=>p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':p.endsWith('.html')?'text/html':p.endsWith('.json')?'application/json':p.endsWith('.svg')?'image/svg+xml':p.endsWith('.png')?'image/png':'text/plain';

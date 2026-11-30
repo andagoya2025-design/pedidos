@@ -4,7 +4,7 @@
   "description": "Pedidos y entregas del restaurante",
   "lang": "es",
   "start_url": "./pedir.html",
-  "scope": "./",
+  "scope": "./pedir",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#FBF7F2",
