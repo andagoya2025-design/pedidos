@@ -326,8 +326,10 @@
   };
   /* Mensaje con el enlace y el usuario (la clave solo si se acaba de crear o cambiar). */
   UI.textoAcceso = function (nombre, usuario, clave, rol) {
+    /* 3.1.65: cada rol recibe SU enlace; el motorizado entra por su propia app (driver.html), no por la del administrador. */
+    var enlace = UI.enlaceApp() + (/motorizad/i.test(String(rol || '')) ? 'driver.html' : '');
     return 'Hola ' + String(nombre || '').split(' ')[0] + ', este es tu acceso al sistema' + (rol ? ' (' + rol + ')' : '') + ':\n\n' +
-      '1) Abre: ' + UI.enlaceApp() + '\n' +
+      '1) Abre: ' + enlace + '\n' +
       '2) Instálalo en tu teléfono: iPhone (Safari) → Compartir → «Agregar a pantalla de inicio». Android (Chrome) → ⋮ → «Instalar app».\n' +
       '3) Entra con:\n   Usuario: ' + usuario + '\n   Clave: ' + (clave || '(te la doy aparte)') + '\n\n' +
       'Puedes cambiar tu clave en «Mi cuenta».';
