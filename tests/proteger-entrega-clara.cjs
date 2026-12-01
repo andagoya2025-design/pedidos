@@ -1,6 +1,7 @@
 'use strict';
 // 3.1.66: js/pedir.js, js/menu.js y css/modulos.css solo pueden diferir de la base protegida en la entrega clara
-// (botón "A domicilio" apagado con aviso, tarjeta de tiempo sin selector y aviso de locales sin zonas).
+// (botón "A domicilio" apagado con aviso, tarjeta de tiempo sin selector, aviso de locales sin zonas,
+// copiar zonas entre locales y la pestaña «Listo para vender»).
 // Se revierte ese cambio exacto y el resultado debe ser idéntico a la base.
 const assert=require('node:assert/strict');
 function unaVez(src,a,b){assert.equal(src.split(a).length,2,'cambio esperado una sola vez: '+a.slice(0,70));return src.replace(a,()=>b);}
@@ -16,9 +17,16 @@ module.exports.pedir=function(src){
  return src;
 };
 module.exports.menu=function(src){
- src=unaVez(src,"    /* 3.1.66: avisar qué locales activos no tienen zonas (sus clientes solo verán Retiro). */\n    var sinZona = (APP.locales || []).filter(function (l) { return l.activo && !d.zonas.some(function (z) { return z.activo && (z.local_id === 'TODOS' || z.local_id === l.id); }); });\n","");
+ src=unaVez(src,"    /* 3.1.66: avisar qué locales activos no tienen zonas (sus clientes solo verán Retiro). */\n    var sinZona = (APP.locales || []).filter(function (l) { return l.activo && (APP.local === 'TODOS' || APP.local === l.id) && !d.zonas.some(function (z) { return z.activo && (z.local_id === 'TODOS' || z.local_id === l.id); }); });\n","");
  src=unaVez(src,"      (sinZona.length ? '<div class=\"tarjeta\" style=\"margin:0 0 12px\">⚠️ <b>Sin zonas de envío (solo retiro):</b> ' + sinZona.map(function (l) { return UI.esc(l.nombre); }).join(', ') + '</div>' : '') +\n","");
- return src;
+ src=unaVez(src,"    ['listo', '✅ Listo para vender', ['dueno']],\n","");
+ src=unaVez(src,"      else if (pestana === 'listo') await pintarListo();\n","");
+ src=unaVez(src,"      '<div class=\"acciones\" style=\"margin:0 0 12px\"><button class=\"btn\" type=\"button\" id=\"btn-nueva-zona\">＋ Nueva zona</button>' +\n      (d.zonas.length && (APP.locales || []).filter(function (l) { return l.activo; }).length > 1 ? '<button class=\"btn secundario\" type=\"button\" id=\"btn-copiar-zonas\">⧉ Copiar zonas a otro local</button>' : '') + '</div>' +\n",
+  "      '<div class=\"acciones\" style=\"margin:0 0 12px\"><button class=\"btn\" type=\"button\" id=\"btn-nueva-zona\">＋ Nueva zona</button></div>' +\n");
+ src=unaVez(src,"    var bcz = UI.$('#btn-copiar-zonas'); if (bcz) bcz.addEventListener('click', copiarZonas);\n","");
+ const a=src.indexOf("  /* INICIO 3.1.66 copiar zonas y lista Listo para vender */"),b=src.indexOf("  /* FIN 3.1.66 copiar zonas y lista Listo para vender */\n\n");
+ assert.ok(a>0&&b>a,'bloque 3.1.66 de menu.js');
+ return src.slice(0,a)+src.slice(b+"  /* FIN 3.1.66 copiar zonas y lista Listo para vender */\n\n".length);
 };
 module.exports.css=function(src){
  return unaVez(src,".tipo-op.apagado { opacity: .55; cursor: not-allowed; box-shadow: none; }\n","");

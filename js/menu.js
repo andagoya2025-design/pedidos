@@ -15,6 +15,7 @@
     ['platos', '🍔 Platos', ['dueno', 'cajero']],
     ['categorias', '🗂️ Categorías', ['dueno']],
     ['zonas', '🛵 Zonas de envío', ['dueno']],
+    ['listo', '✅ Listo para vender', ['dueno']],
     ['cupones', '🎟️ Cupones', ['dueno']],
     ['clientes', '👥 Clientes', ['dueno']],
     ['enlace', '🔗 Enlace y ajustes', ['dueno']]
@@ -58,6 +59,7 @@
       if (pestana === 'platos') await pintarPlatos(forzar);
       else if (pestana === 'categorias') await pintarCategorias(forzar);
       else if (pestana === 'zonas') await pintarZonas(forzar);
+      else if (pestana === 'listo') await pintarListo();
       else if (pestana === 'cupones') await pintarCupones();
       else if (pestana === 'clientes') await pintarClientes();
       else if (pestana === 'enlace') await pintarEnlace();
@@ -306,16 +308,18 @@
   async function pintarZonas(forzar) {
     var d = await traer(forzar);
     /* 3.1.66: avisar qué locales activos no tienen zonas (sus clientes solo verán Retiro). */
-    var sinZona = (APP.locales || []).filter(function (l) { return l.activo && !d.zonas.some(function (z) { return z.activo && (z.local_id === 'TODOS' || z.local_id === l.id); }); });
+    var sinZona = (APP.locales || []).filter(function (l) { return l.activo && (APP.local === 'TODOS' || APP.local === l.id) && !d.zonas.some(function (z) { return z.activo && (z.local_id === 'TODOS' || z.local_id === l.id); }); });
     cuerpo().innerHTML = '<p class="subtitulo">Cada zona tiene su costo y tiempo. «Retiro en el local» siempre está disponible (sin costo).</p>' +
       (sinZona.length ? '<div class="tarjeta" style="margin:0 0 12px">⚠️ <b>Sin zonas de envío (solo retiro):</b> ' + sinZona.map(function (l) { return UI.esc(l.nombre); }).join(', ') + '</div>' : '') +
-      '<div class="acciones" style="margin:0 0 12px"><button class="btn" type="button" id="btn-nueva-zona">＋ Nueva zona</button></div>' +
+      '<div class="acciones" style="margin:0 0 12px"><button class="btn" type="button" id="btn-nueva-zona">＋ Nueva zona</button>' +
+      (d.zonas.length && (APP.locales || []).filter(function (l) { return l.activo; }).length > 1 ? '<button class="btn secundario" type="button" id="btn-copiar-zonas">⧉ Copiar zonas a otro local</button>' : '') + '</div>' +
       (d.zonas.length ? '<div class="lista">' + d.zonas.map(function (z) {
         return '<div class="item"><div class="avatar" aria-hidden="true">🛵</div><div class="item-cuerpo"><div class="item-titulo">' + UI.esc(z.nombre) + '</div>' +
           '<div class="item-sub">' + UI.dinero(z.costo) + ' · ~' + z.minutos + ' min · ' + UI.esc(nombreLocalCorto(z.local_id)) + '</div></div>' + etiquetaActivo(z.activo) +
           '<button class="btn secundario chico" type="button" data-editar="' + UI.esc(z.id) + '">Editar</button></div>';
       }).join('') + '</div>' : UI.vacio('🛵', 'Sin zonas: los clientes solo podrán retirar en el local.'));
     UI.$('#btn-nueva-zona').addEventListener('click', function () { editarZona(null); });
+    var bcz = UI.$('#btn-copiar-zonas'); if (bcz) bcz.addEventListener('click', copiarZonas);
     UI.$$('[data-editar]', cuerpo()).forEach(function (b) {
       b.addEventListener('click', function () { editarZona(d.zonas.filter(function (z) { return z.id === b.getAttribute('data-editar'); })[0]); });
     });
@@ -363,6 +367,85 @@
       pintarZonas(true);
     } catch (err) { UI.error('No se guardó', err.message); }
   }
+
+  /* INICIO 3.1.66 copiar zonas y lista Listo para vender */
+  /* Copia las zonas de un local a otros con la misma función de guardar zonas; no pisa las que ya existen. */
+  async function copiarZonas() {
+    var locales = APP.locales.filter(function (l) { return l.activo; });
+    var todas = (await DATOS.pedir('menuListar', { local_id: 'TODOS' })).zonas || [];
+    var clave = function (t) { return String(t || '').trim().toLowerCase(); };
+    var origenes = locales.filter(function (l) { return todas.some(function (z) { return z.local_id === l.id; }); });
+    if (!origenes.length) return UI.aviso('Primero crea una zona en un local para poder copiarla.', 'error');
+    var plan = null;
+    function pintarDestinos(v) {
+      var o = UI.$('#cz-origen', v).value;
+      UI.$('#cz-destinos', v).innerHTML = locales.filter(function (l) { return l.id !== o; }).map(function (l) {
+        return '<label class="interruptor"><input type="checkbox" name="cz-dest" value="' + UI.esc(l.id) + '"> ' + UI.esc(l.nombre) + '</label>';
+      }).join('');
+    }
+    var ok = await UI.ventana({
+      icono: '⧉', titulo: 'Copiar zonas a otro local',
+      html: '<form id="form-copiar"><div class="campo"><label for="cz-origen">Copiar desde</label><select class="entrada" id="cz-origen">' +
+        origenes.map(function (l) { return '<option value="' + UI.esc(l.id) + '">' + UI.esc(l.nombre) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="campo"><label>Copiar a</label><div id="cz-destinos"></div></div>' +
+        '<p class="ayuda">Si el local de destino ya tiene una zona con el mismo nombre, no se toca.</p></form>',
+      alAbrir: function (v) { pintarDestinos(v); UI.$('#cz-origen', v).addEventListener('change', function () { pintarDestinos(v); }); },
+      botones: [{ texto: 'Cancelar', valor: false, clase: 'secundario' }, { texto: 'Copiar', valor: true, antes: function (v) {
+        var destinos = UI.$$('input[name=cz-dest]:checked', v).map(function (i) { return i.value; });
+        if (!destinos.length) { UI.aviso('Elige al menos un local de destino.', 'error'); return false; }
+        plan = { origen: UI.$('#cz-origen', v).value, destinos: destinos };
+        return true;
+      } }]
+    });
+    if (!ok || !plan) return;
+    var hechas = 0, existian = 0, fallaron = 0, primero = '';
+    var fuente = todas.filter(function (z) { return z.local_id === plan.origen; });
+    for (var i = 0; i < plan.destinos.length; i++) {
+      for (var j = 0; j < fuente.length; j++) {
+        var z = fuente[j], dest = plan.destinos[i];
+        if (todas.some(function (x) { return x.local_id === dest && clave(x.nombre) === clave(z.nombre); })) { existian++; continue; }
+        try {
+          await DATOS.pedir('zonaGuardar', { id: '', nombre: z.nombre, local_id: dest, costo: z.costo, minutos: z.minutos, radio_km: z.radio_km, minimo_domicilio: z.minimo_domicilio, lat: z.lat, lng: z.lng, activo: z.activo }, { guardar: true });
+          hechas++;
+        } catch (err) { if (/Ya existe/i.test(err.message || '')) existian++; else { fallaron++; primero = primero || err.message; } }
+      }
+    }
+    UI.aviso('Zonas copiadas: ' + hechas + (existian ? ' · ya existían: ' + existian : '') + (fallaron ? ' · con error: ' + fallaron + (primero ? ' (' + primero + ')' : '') : ''), fallaron ? 'error' : 'ok');
+    pintarZonas(true);
+  }
+
+  /* Lista de revisión para vender: solo lee lo que ya existe, no cambia nada. */
+  async function pintarListo() {
+    var r = await Promise.all([DATOS.pedir('menuListar', { local_id: 'TODOS' }), DATOS.pedir('configObtener', {})]);
+    var d = r[0], c = (r[1] || {}).config || {};
+    var locales = APP.locales.filter(function (l) { return l.activo; });
+    function lleno(v) { return v !== '' && v !== null && v !== undefined && String(v).trim() !== ''; }
+    function linea(ok, bien, mal) { return '<div class="item-sub">' + (ok ? '✅ ' : '⚠️ ') + UI.esc(ok ? bien : mal) + '</div>'; }
+    var listos = 0;
+    var tarjetas = locales.map(function (l) {
+      var pruebas = [
+        [d.platos.some(function (p) { return p.activo && (p.local_id === 'TODOS' || p.local_id === l.id); }), 'Tiene platos activos', 'Sin platos activos'],
+        [d.zonas.some(function (z) { return z.activo && (z.local_id === 'TODOS' || z.local_id === l.id); }), 'Entrega a domicilio con zonas', 'Sin zonas: los clientes solo verán Retiro'],
+        [lleno(l.direccion), 'Dirección escrita', 'Falta la dirección'],
+        [lleno(l.telefono), 'Teléfono del local', 'Falta el teléfono'],
+        [lleno(l.lat) && lleno(l.lng), 'Ubicación marcada en el mapa', 'Falta marcar la ubicación']
+      ];
+      var bien = pruebas.filter(function (p) { return p[0]; }).length, listo = bien === pruebas.length;
+      if (listo) listos++;
+      return '<div class="tarjeta" style="margin:0 0 12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3 style="margin:0">' + UI.esc(l.nombre) + '</h3>' +
+        '<span class="etiqueta ' + (listo ? 'ok' : 'mal') + '">' + (listo ? 'Listo' : bien + ' de ' + pruebas.length) + '</span></div>' +
+        pruebas.map(function (p) { return linea(p[0], p[1], p[2]); }).join('') + '</div>';
+    });
+    var general = [
+      [lleno(c.negocio_nombre), 'Nombre del negocio', 'Falta el nombre del negocio'],
+      [lleno(c.whatsapp), 'WhatsApp del negocio', 'Falta el WhatsApp del negocio'],
+      [lleno(c.horario_apertura) && lleno(c.horario_cierre), 'Horario: ' + c.horario_apertura + ' a ' + c.horario_cierre, 'Sin horario: el local figura abierto todo el día']
+    ];
+    cuerpo().innerHTML = '<p class="subtitulo">Revisa de un vistazo qué le falta a cada local antes de empezar a vender. Esta pantalla solo muestra; no cambia nada.</p>' +
+      (locales.length ? '<div class="banda" style="margin:0 0 12px"><b>' + listos + ' de ' + locales.length + '</b> locales listos</div>' + tarjetas.join('') +
+        '<div class="tarjeta"><h3 style="margin-top:0">General</h3>' + general.map(function (p) { return linea(p[0], p[1], p[2]); }).join('') + '</div>' : UI.vacio('📍', 'Aún no hay locales activos.'));
+  }
+  /* FIN 3.1.66 copiar zonas y lista Listo para vender */
 
   /* ---------------- Cupones ---------------- */
   var cupones = [];
