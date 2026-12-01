@@ -227,6 +227,7 @@ button.plato-foto { border: 0; padding: 0; width: 100%; cursor: zoom-in; positio
 .tipo-op:active { transform: scale(.97); }
 .tipo-op small { color: var(--texto-2); font-size: 12px; }
 .tipo-op.activo { border-color: var(--acento); background: var(--acento-suave); box-shadow: 0 6px 18px color-mix(in srgb, var(--acento) 20%, transparent); }
+.tipo-op.apagado { opacity: .55; cursor: not-allowed; box-shadow: none; }
 .tipo-ico { font-size: 28px; }
 .segmento { display: flex; flex-wrap: wrap; gap: 8px; }
 .segmento button { flex: 1 1 auto; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1.5px solid var(--borde); background: var(--superficie); font: inherit; font-weight: 700; color: inherit; cursor: pointer; }

@@ -305,7 +305,10 @@
   /* ---------------- Zonas de envío ---------------- */
   async function pintarZonas(forzar) {
     var d = await traer(forzar);
+    /* 3.1.66: avisar qué locales activos no tienen zonas (sus clientes solo verán Retiro). */
+    var sinZona = (APP.locales || []).filter(function (l) { return l.activo && !d.zonas.some(function (z) { return z.activo && (z.local_id === 'TODOS' || z.local_id === l.id); }); });
     cuerpo().innerHTML = '<p class="subtitulo">Cada zona tiene su costo y tiempo. «Retiro en el local» siempre está disponible (sin costo).</p>' +
+      (sinZona.length ? '<div class="tarjeta" style="margin:0 0 12px">⚠️ <b>Sin zonas de envío (solo retiro):</b> ' + sinZona.map(function (l) { return UI.esc(l.nombre); }).join(', ') + '</div>' : '') +
       '<div class="acciones" style="margin:0 0 12px"><button class="btn" type="button" id="btn-nueva-zona">＋ Nueva zona</button></div>' +
       (d.zonas.length ? '<div class="lista">' + d.zonas.map(function (z) {
         return '<div class="item"><div class="avatar" aria-hidden="true">🛵</div><div class="item-cuerpo"><div class="item-titulo">' + UI.esc(z.nombre) + '</div>' +

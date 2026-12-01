@@ -1,0 +1,25 @@
+'use strict';
+// 3.1.66: js/pedir.js, js/menu.js y css/modulos.css solo pueden diferir de la base protegida en la entrega clara
+// (botón "A domicilio" apagado con aviso, tarjeta de tiempo sin selector y aviso de locales sin zonas).
+// Se revierte ese cambio exacto y el resultado debe ser idéntico a la base.
+const assert=require('node:assert/strict');
+function unaVez(src,a,b){assert.equal(src.split(a).length,2,'cambio esperado una sola vez: '+a.slice(0,70));return src.replace(a,()=>b);}
+module.exports.pedir=function(src){
+ src=unaVez(src,"    /* 3.1.66: sin zonas el botón sigue visible pero apagado, con su razón (antes desaparecía sin avisar). */\n","");
+ src=unaVez(src,"    else tipos.push(['domicilio', '🛵', 'A domicilio', 'No disponible aquí', true]);\n","");
+ src=unaVez(src,"return '<button type=\"button\" class=\"tipo-op' + (t[4] ? ' apagado' : '') + (entrega.tipo === t[0] ? ' activo' : '') + '\"' + (t[4] ? ' disabled aria-disabled=\"true\"' : ' data-tipo=\"' + t[0] + '\" aria-pressed=\"' + (entrega.tipo === t[0]) + '\"') + '>",
+  "return '<button type=\"button\" class=\"tipo-op' + (entrega.tipo === t[0] ? ' activo' : '') + '\" data-tipo=\"' + t[0] + '\" aria-pressed=\"' + (entrega.tipo === t[0]) + '\">");
+ src=unaVez(src,"      (!zonas.length ? '<p class=\"ayuda aviso-solo-retiro\" style=\"margin:10px 0 0\">Este local solo recibe pedidos para retirar por ahora.</p>' : '') +\n","");
+ src=unaVez(src,"      /* 3.1.66: sin pedidos programados no hay nada que elegir; solo se informa el tiempo aproximado. */\n      (cfg().permitir_programar !== 'SI' ? '<div class=\"tarjeta tiempo-info\">⏱ <b>Tiempo aproximado:</b> ' + rangoPreparacion() + (!abierto() ? '<br><small>Tu pedido se preparará cuando el local abra.</small>' : '') + '</div>' : '<div class=\"tarjeta\"><h3 style=\"margin-top:0\">¿Cuándo?</h3><div class=\"segmento\">' +",
+  "      '<div class=\"tarjeta\"><h3 style=\"margin-top:0\">¿Cuándo?</h3><div class=\"segmento\">' +");
+ src=unaVez(src,"      '</div>') +\n      '<div class=\"tarjeta\"><h3 style=\"margin-top:0\">Tus datos</h3>'","      '</div>' +\n      '<div class=\"tarjeta\"><h3 style=\"margin-top:0\">Tus datos</h3>'");
+ return src;
+};
+module.exports.menu=function(src){
+ src=unaVez(src,"    /* 3.1.66: avisar qué locales activos no tienen zonas (sus clientes solo verán Retiro). */\n    var sinZona = (APP.locales || []).filter(function (l) { return l.activo && !d.zonas.some(function (z) { return z.activo && (z.local_id === 'TODOS' || z.local_id === l.id); }); });\n","");
+ src=unaVez(src,"      (sinZona.length ? '<div class=\"tarjeta\" style=\"margin:0 0 12px\">⚠️ <b>Sin zonas de envío (solo retiro):</b> ' + sinZona.map(function (l) { return UI.esc(l.nombre); }).join(', ') + '</div>' : '') +\n","");
+ return src;
+};
+module.exports.css=function(src){
+ return unaVez(src,".tipo-op.apagado { opacity: .55; cursor: not-allowed; box-shadow: none; }\n","");
+};

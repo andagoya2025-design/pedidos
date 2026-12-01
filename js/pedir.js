@@ -628,25 +628,29 @@
     if (cfg().permitir_programar !== 'SI') entrega.cuando = 'ya';
     var horas = cfg().permitir_programar === 'SI' ? horasProgramables() : [];
     var tipos = [];
+    /* 3.1.66: sin zonas el botón sigue visible pero apagado, con su razón (antes desaparecía sin avisar). */
     if (zonas.length) tipos.push(['domicilio', '🛵', 'A domicilio', 'Te lo llevamos']);
+    else tipos.push(['domicilio', '🛵', 'A domicilio', 'No disponible aquí', true]);
     tipos.push(['retiro', '🏪', 'Retiro', 'Pasas a recoger']);
     if (mesasOn()) tipos.push(['mesa', '🍽️', 'Comer aquí', 'En el local']);
     cuerpo().innerHTML = pasos() +
       '<h2 class="paso-titulo">¿Cómo lo recibes?</h2>' +
       '<div class="tipos-entrega">' + tipos.map(function (t) {
-        return '<button type="button" class="tipo-op' + (entrega.tipo === t[0] ? ' activo' : '') + '" data-tipo="' + t[0] + '" aria-pressed="' + (entrega.tipo === t[0]) + '"><span class="tipo-ico">' + t[1] + '</span><b>' + t[2] + '</b><small>' + t[3] + '</small></button>';
+        return '<button type="button" class="tipo-op' + (t[4] ? ' apagado' : '') + (entrega.tipo === t[0] ? ' activo' : '') + '"' + (t[4] ? ' disabled aria-disabled="true"' : ' data-tipo="' + t[0] + '" aria-pressed="' + (entrega.tipo === t[0]) + '"') + '><span class="tipo-ico">' + t[1] + '</span><b>' + t[2] + '</b><small>' + t[3] + '</small></button>';
       }).join('') + '</div>' +
+      (!zonas.length ? '<p class="ayuda aviso-solo-retiro" style="margin:10px 0 0">Este local solo recibe pedidos para retirar por ahora.</p>' : '') +
       '<form id="form-entrega" class="rejilla" style="margin-top:14px" autocomplete="on" novalidate>' +
       (entrega.tipo === 'domicilio' ? bloqueDomicilio(zonas, cli) : '') +
       (entrega.tipo === 'mesa' ? '<div class="tarjeta"><div class="campo" style="margin:0"><label for="pe-mesa">Número de mesa</label><select class="entrada" id="pe-mesa">' +
         '<option value="">Elegir…</option>' + Array.apply(null, { length: Number(cfg().mesas) }).map(function (_, i) { var n = String(i + 1); return '<option' + (entrega.mesa === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') +
         '</select><span class="ayuda">Está en el letrero de tu mesa.</span></div></div>' : '') +
       (entrega.tipo === 'retiro' && local().direccion ? '<div class="tarjeta retiro-info">🏪 <span><b>' + UI.esc(local().nombre) + '</b><br>' + UI.esc(local().direccion) + '</span><a class="btn secundario chico" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(local().direccion + ' ' + (cfg().ciudad || '')) + '">Cómo llegar</a></div>' : '') +
-      '<div class="tarjeta"><h3 style="margin-top:0">¿Cuándo?</h3><div class="segmento">' +
+      /* 3.1.66: sin pedidos programados no hay nada que elegir; solo se informa el tiempo aproximado. */
+      (cfg().permitir_programar !== 'SI' ? '<div class="tarjeta tiempo-info">⏱ <b>Tiempo aproximado:</b> ' + rangoPreparacion() + (!abierto() ? '<br><small>Tu pedido se preparará cuando el local abra.</small>' : '') + '</div>' : '<div class="tarjeta"><h3 style="margin-top:0">¿Cuándo?</h3><div class="segmento">' +
       '<button type="button" data-cuando="ya" class="' + (entrega.cuando === 'ya' ? 'activo' : '') + '">⚡ Lo antes posible</button>' +
       (cfg().permitir_programar === 'SI' ? '<button type="button" data-cuando="programar" class="' + (entrega.cuando === 'programar' ? 'activo' : '') + '">⏰ Solicitar ventana</button>' : '') + '</div>' +
       (entrega.cuando === 'programar' ? (horas.length ? '<div class="campo" style="margin:12px 0 0"><label for="pe-hora">Preferencia aproximada</label><select class="entrada" id="pe-hora">' + '<option value="">Elige una ventana</option>' + horas.map(function (h) { return '<option value="' + h + '"' + (entrega.hora === h ? ' selected' : '') + '>' + ventanaTexto(h) + '</option>'; }).join('') + '</select><span class="ayuda">Es una hora aproximada. Intentamos llegar en ese rato y te avisamos por WhatsApp si hay cambios. El negocio confirma la preferencia.</span></div>' : '<p class="ayuda">Hoy ya no quedan ventanas disponibles. Escríbenos por WhatsApp.</p>') : '<p class="ayuda" style="margin:10px 0 0">Tiempo aproximado: ' + rangoPreparacion() + (!abierto() ? ' · Tu pedido se preparará cuando el local abra.' : '') + '</p>') +
-      '</div>' +
+      '</div>') +
       '<div class="tarjeta"><h3 style="margin-top:0">Tus datos</h3>' +
       '<div class="campo"><label for="pe-nombre">Nombre</label><input class="entrada" id="pe-nombre" name="nombre" autocomplete="name" maxlength="80" value="' + UI.esc(cli.nombre || '') + '"></div>' +
       selectorTelefono(cli) + '</div>' +
