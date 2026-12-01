@@ -135,3 +135,34 @@ test('administrador: la pestaña existe solo para el dueño', () => {
   assert.match(menu, /\['listo', '✅ Listo para vender', \['dueno'\]\]/);
   assert.match(menu, /else if \(pestana === 'listo'\) await pintarListo\(\);/);
 });
+
+test('3.1.67: el seguimiento muestra el QR del pedido (retiro/mesa) solo mientras sigue activo', () => {
+  const i = pedir.indexOf('function tarjetaSeguimiento');
+  const f = pedir.indexOf('function repetirDe');
+  assert.ok(i > 0 && f > i);
+  const bloque = pedir.slice(i, f);
+  assert.match(bloque, /UI\.tipoEntrega\(r\) !== 'domicilio' && FINALES\.indexOf\(r\.estado\) < 0 \? '<div class="qr-pedido" data-qr-seguimiento>/);
+  assert.match(bloque, /UI\.qrUrl\(UI\.enlaceApp\(\) \+ '#pedidos\?ver=' \+ encodeURIComponent\(r\.numero\), 360\)/);
+  assert.match(pedir, /var FINALES = \['Entregado', 'Anulado'\];/);
+});
+
+test('3.1.67: la pantalla de confirmación conserva su QR y no hay otro cambio en ella', () => {
+  assert.match(pedir, /UI\.tipoEntrega\(p\) !== 'domicilio' \? '<div class="qr-pedido"><img src="' \+ UI\.esc\(qrPedido\)/);
+  assert.equal(pedir.split('data-qr-seguimiento').length, 2);
+});
+
+test('3.1.67: lógica real del QR en seguimiento (domicilio no, final no, retiro y mesa sí)', () => {
+  const i = pedir.indexOf('(UI.tipoEntrega(r) !== \'domicilio\' && FINALES');
+  const j = pedir.indexOf("+\n", i);
+  const expr = pedir.slice(i, j);
+  const UI = { tipoEntrega: p => p.tipo_entrega || (p.zona_id ? 'domicilio' : 'retiro'), esc: s => String(s), qrUrl: u => 'QR(' + u + ')', enlaceApp: () => 'https://app/' };
+  const f = new Function('UI', 'FINALES', 'r', 'return ' + expr);
+  const F = ['Entregado', 'Anulado'];
+  const ver = r => f(UI, F, r);
+  assert.match(ver({ tipo_entrega: 'retiro', estado: 'Preparando', numero: 'PED-0001' }), /data-qr-seguimiento.*#pedidos\?ver=PED-0001/);
+  assert.match(ver({ tipo_entrega: 'mesa', estado: 'Recibido', numero: 'PED-0002' }), /data-qr-seguimiento/);
+  assert.equal(ver({ tipo_entrega: 'domicilio', estado: 'Preparando', numero: 'PED-0003' }), '');
+  assert.equal(ver({ tipo_entrega: 'retiro', estado: 'Entregado', numero: 'PED-0004' }), '');
+  assert.equal(ver({ tipo_entrega: 'retiro', estado: 'Anulado', numero: 'PED-0005' }), '');
+  assert.match(ver({ zona_id: '', estado: 'Recibido', numero: 'PED-0006' }), /data-qr-seguimiento/); /* sin tipo y sin zona = retiro */
+});

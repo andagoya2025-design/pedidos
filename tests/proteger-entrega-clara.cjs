@@ -1,4 +1,5 @@
 'use strict';
+// 3.1.67: ademas revierte el QR del pedido en el seguimiento (tarjetaSeguimiento).
 // 3.1.66: js/pedir.js, js/menu.js y css/modulos.css solo pueden diferir de la base protegida en la entrega clara
 // (botón "A domicilio" apagado con aviso, tarjeta de tiempo sin selector, aviso de locales sin zonas,
 // copiar zonas entre locales y la pestaña «Listo para vender»).
@@ -6,6 +7,7 @@
 const assert=require('node:assert/strict');
 function unaVez(src,a,b){assert.equal(src.split(a).length,2,'cambio esperado una sola vez: '+a.slice(0,70));return src.replace(a,()=>b);}
 module.exports.pedir=function(src){
+ src=unaVez(src,"      /* 3.1.67: el QR del pedido también se ve en el seguimiento (retiro/mesa) mientras el pedido siga activo. */\n      (UI.tipoEntrega(r) !== 'domicilio' && FINALES.indexOf(r.estado) < 0 ? '<div class=\"qr-pedido\" data-qr-seguimiento><img src=\"' + UI.esc(UI.qrUrl(UI.enlaceApp() + '#pedidos?ver=' + encodeURIComponent(r.numero), 360)) + '\" alt=\"Código QR de tu pedido ' + UI.esc(r.numero) + '\" width=\"150\" height=\"150\"><small>Muestra este código al llegar y te lo entregamos más rápido.</small></div>' : '') +\n","");
  src=unaVez(src,"    /* 3.1.66: sin zonas el botón sigue visible pero apagado, con su razón (antes desaparecía sin avisar). */\n","");
  src=unaVez(src,"    else tipos.push(['domicilio', '🛵', 'A domicilio', 'No disponible aquí', true]);\n","");
  src=unaVez(src,"return '<button type=\"button\" class=\"tipo-op' + (t[4] ? ' apagado' : '') + (entrega.tipo === t[0] ? ' activo' : '') + '\"' + (t[4] ? ' disabled aria-disabled=\"true\"' : ' data-tipo=\"' + t[0] + '\" aria-pressed=\"' + (entrega.tipo === t[0]) + '\"') + '>",

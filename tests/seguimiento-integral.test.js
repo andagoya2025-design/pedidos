@@ -6,7 +6,7 @@ const comun=fs.readFileSync(path.join(__dirname,'../js/comun.js'),'utf8');
 const compartido=comun.slice(comun.indexOf('  UI.compararTotalesCambio ='),comun.indexOf('  UI.numero = function'));
 new Function('UI',compartido)(UI);
 const fnSource=source.slice(source.indexOf('  function solicitudAbierta('),source.indexOf('  /* Repetir un pedido del historial'));
-const fn=new Function('UI','cfg','tarjetasCuentas','tarjetasCuentasSolo','detalleSeguimiento','PASOS_SEG','FINALES','mensajeCambioPedido',fnSource+';return {tarjetaPropuesta,solicitudAbierta,tarjetaSeguimiento};')(Object.assign(UI,{chipEstado:v=>v}),()=>({whatsapp:'1'}),(m,n)=>'BANCO '+m+' '+n,()=> 'BANCO ORIGINAL',()=> 'DETALLE',['Recibido','Preparando','En camino','Entregado'],['Anulado','Entregado'],()=> 'Solicitar');
+const fn=new Function('UI','cfg','tarjetasCuentas','tarjetasCuentasSolo','detalleSeguimiento','PASOS_SEG','FINALES','mensajeCambioPedido',fnSource+';return {tarjetaPropuesta,solicitudAbierta,tarjetaSeguimiento};')(Object.assign(UI,{chipEstado:v=>v,tipoEntrega:p=>p.tipo_entrega||(p.zona_id?'domicilio':'retiro'),qrUrl:u=>'QR('+u+')',enlaceApp:()=>'https://app/'}),()=>({whatsapp:'1'}),(m,n)=>'BANCO '+m+' '+n,()=> 'BANCO ORIGINAL',()=> 'DETALLE',['Recibido','Preparando','En camino','Entregado'],['Anulado','Entregado'],()=> 'Solicitar');
 const q={id:'TOKEN',integral:true,antes:[{nombre:'Caldo',cantidad:1,total_linea:3}],despues:[{nombre:'Seco',cantidad:1,total_linea:4}],adicional:1,total_estimado:8.5};
 const r={numero:'PED-0002',total:7.5,estado:'Recibido',forma_pago:'transferencia',tipo_entrega:'domicilio',pago_verificado:true};
 function sol(estado,extra={}){return {id:'S2',tipo:'cambiar',estado,cotizacion:q,...extra};}
