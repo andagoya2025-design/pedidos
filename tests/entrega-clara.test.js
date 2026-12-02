@@ -141,7 +141,7 @@ test('3.1.67: el seguimiento muestra el QR del pedido (retiro/mesa) solo mientra
   const f = pedir.indexOf('function repetirDe');
   assert.ok(i > 0 && f > i);
   const bloque = pedir.slice(i, f);
-  assert.match(bloque, /UI\.tipoEntrega\(r\) !== 'domicilio' && FINALES\.indexOf\(r\.estado\) < 0 \? '<div class="qr-pedido" data-qr-seguimiento>/);
+  assert.match(bloque, /UI\.qrUrl && UI\.tipoEntrega\(r\) !== 'domicilio' && FINALES\.indexOf\(r\.estado\) < 0 \? '<div class="qr-pedido" data-qr-seguimiento>/);
   assert.match(bloque, /UI\.qrUrl\(UI\.enlaceApp\(\) \+ '#pedidos\?ver=' \+ encodeURIComponent\(r\.numero\), 360\)/);
   assert.match(pedir, /var FINALES = \['Entregado', 'Anulado'\];/);
 });
@@ -152,7 +152,7 @@ test('3.1.67: la pantalla de confirmación conserva su QR y no hay otro cambio e
 });
 
 test('3.1.67: lógica real del QR en seguimiento (domicilio no, final no, retiro y mesa sí)', () => {
-  const i = pedir.indexOf('(UI.tipoEntrega(r) !== \'domicilio\' && FINALES');
+  const i = pedir.indexOf('(UI.qrUrl && UI.tipoEntrega(r) !== \'domicilio\' && FINALES');
   const j = pedir.indexOf("+\n", i);
   const expr = pedir.slice(i, j);
   const UI = { tipoEntrega: p => p.tipo_entrega || (p.zona_id ? 'domicilio' : 'retiro'), esc: s => String(s), qrUrl: u => 'QR(' + u + ')', enlaceApp: () => 'https://app/' };
@@ -165,4 +165,12 @@ test('3.1.67: lógica real del QR en seguimiento (domicilio no, final no, retiro
   assert.equal(ver({ tipo_entrega: 'retiro', estado: 'Entregado', numero: 'PED-0004' }), '');
   assert.equal(ver({ tipo_entrega: 'retiro', estado: 'Anulado', numero: 'PED-0005' }), '');
   assert.match(ver({ zona_id: '', estado: 'Recibido', numero: 'PED-0006' }), /data-qr-seguimiento/); /* sin tipo y sin zona = retiro */
+});
+
+test('3.1.67: si el generador de QR no está cargado, el seguimiento sigue funcionando (sin QR, sin error)', () => {
+  const i = pedir.indexOf('(UI.qrUrl && UI.tipoEntrega(r)');
+  const j = pedir.indexOf("+\n", i);
+  const f = new Function('UI', 'FINALES', 'r', 'return ' + pedir.slice(i, j));
+  const UI = { tipoEntrega: p => p.tipo_entrega, esc: s => String(s), enlaceApp: () => 'https://app/' };
+  assert.equal(f(UI, ['Entregado', 'Anulado'], { tipo_entrega: 'retiro', estado: 'Recibido', numero: 'PED-0001' }), '');
 });

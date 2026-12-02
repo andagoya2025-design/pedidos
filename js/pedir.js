@@ -1850,7 +1850,7 @@
       (r.motorizado ? tarjetaMoto(r.motorizado) : '') +
       (r.codigo_entrega ? '<div class="codigo-entrega"><span>🔢 Tu código de entrega</span><b>' + UI.esc(r.codigo_entrega) + '</b><small>Dáselo al motorizado solo cuando tengas tu pedido en la mano.</small></div>' : '') +
       /* 3.1.67: el QR del pedido también se ve en el seguimiento (retiro/mesa) mientras el pedido siga activo. */
-      (UI.tipoEntrega(r) !== 'domicilio' && FINALES.indexOf(r.estado) < 0 ? '<div class="qr-pedido" data-qr-seguimiento><img src="' + UI.esc(UI.qrUrl(UI.enlaceApp() + '#pedidos?ver=' + encodeURIComponent(r.numero), 360)) + '" alt="Código QR de tu pedido ' + UI.esc(r.numero) + '" width="150" height="150"><small>Muestra este código al llegar y te lo entregamos más rápido.</small></div>' : '') +
+      (UI.qrUrl && UI.tipoEntrega(r) !== 'domicilio' && FINALES.indexOf(r.estado) < 0 ? '<div class="qr-pedido" data-qr-seguimiento><img src="' + UI.esc(UI.qrUrl(UI.enlaceApp() + '#pedidos?ver=' + encodeURIComponent(r.numero), 360)) + '" alt="Código QR de tu pedido ' + UI.esc(r.numero) + '" width="150" height="150"><small>Muestra este código al llegar y te lo entregamos más rápido.</small></div>' : '') +
       (r.estado === 'Entregado' && !r.calificacion ? '<button class="btn chico bloque" type="button" data-calificar="' + UI.esc(r.numero) + '" style="margin-top:10px">⭐ ¿Cómo estuvo? Califícanos</button>' : '') +
       (r.sellos_meta ? '<div class="sellos" title="Tarjeta de sellos">' + sellosHtml(r.sellos, r.sellos_meta) + '</div>' : '') +
       (FINALES.indexOf(r.estado) < 0 ? estadoSolicitudHtml(solicitudes,r) : '') +
