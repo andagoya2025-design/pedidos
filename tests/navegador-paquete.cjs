@@ -91,6 +91,21 @@ function servidor() {
     assert.equal(a1.length, a2.length);
     assert.equal(a1.filter((l, i) => l !== a2[i]).length, 1, 'solo una línea distinta');
 
+    // 5) Con su propio config.js (otra versión): se corrige ese archivo, no el del sitio.
+    const propio = path.join(dir, 'config-propio.js');
+    fs.writeFileSync(propio, viejoCfg.replace("versionPantalla: '", "versionPantalla: 'PROPIA-"));
+    await page.setInputFiles('#in-archivo', propio);
+    const [descargaProp] = await Promise.all([page.waitForEvent('download'), page.click('#btn-config')]);
+    const archivoProp = path.join(dir, 'config-corregido.js');
+    await descargaProp.saveAs(archivoProp);
+    const corregidoProp = fs.readFileSync(archivoProp, 'utf8');
+    assert.ok(corregidoProp.includes("versionPantalla: 'PROPIA-") && corregidoProp.includes(NUEVA) && !corregidoProp.includes(idOriginal), 'corrige su archivo y respeta su versión');
+    // Un archivo sin la línea URL_SCRIPT se rechaza sin descargar nada.
+    const sinLinea = path.join(dir, 'raro.js'); fs.writeFileSync(sinLinea, 'var x = 1;');
+    await page.setInputFiles('#in-archivo', sinLinea);
+    await page.click('#btn-config');
+    await page.waitForFunction(() => /no tiene exactamente una línea URL_SCRIPT/.test(document.getElementById('revision').textContent));
+
     console.log('OK navegador-paquete: ' + cuantos + ' archivos en el zip, config propia, sin rastro del negocio original');
   } finally { await b.close(); s.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

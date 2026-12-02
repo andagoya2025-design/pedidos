@@ -26,6 +26,11 @@
           <label for="in-negocio">Nombre del negocio (solo para el nombre del archivo)</label>
           <input class="entrada" id="in-negocio" name="negocio" maxlength="60" placeholder="Ej. Pizzería Don Luis">
         </div>
+        <div class="campo">
+          <label for="in-archivo">Opcional: su propio config.js para corregir</label>
+          <input class="entrada" id="in-archivo" type="file" accept=".js,text/javascript">
+          <span class="ayuda">Si lo deja vacío, se usa el config.js actual de este sitio. Si lo sube, se corrige ese archivo, con su misma versión.</span>
+        </div>
         <button class="btn bloque" type="submit" id="btn-crear">Crear paquete completo (.zip)</button>
         <button class="btn secundario bloque" type="button" id="btn-config" style="margin-top:8px">Solo js/config.js corregido</button>
         <span class="ayuda">«Solo js/config.js» descarga un único archivo, con la dirección puesta, para reemplazarlo en el repositorio del negocio.</span>
@@ -127,8 +132,10 @@
       boton.disabled = true;
       try {
         var p2 = paso('Lectura de js/config.js');
-        var cfg = P.prepararConfig(P.aTexto(await leer('js/config.js')), exec);
-        listo(p2, 'ok', 'Solo cambia la línea URL_SCRIPT');
+        var subido = document.getElementById('in-archivo').files[0];
+        var texto = subido ? await subido.text() : P.aTexto(await leer('js/config.js'));
+        var cfg = P.prepararConfig(texto, exec);
+        listo(p2, 'ok', (subido ? 'Su archivo: ' + subido.name : 'El de este sitio') + ' · solo cambia la línea URL_SCRIPT');
         var p3 = paso('Es una dirección distinta a la del negocio actual');
         if (cfg.original && cfg.original === exec) return listo(p3, 'mal', 'Esa es la dirección del negocio actual. Use la del negocio nuevo.');
         listo(p3, 'ok');
