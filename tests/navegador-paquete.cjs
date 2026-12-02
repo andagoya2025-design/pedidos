@@ -76,6 +76,21 @@ function servidor() {
     assert.equal(cfg, 'True False', 'la config trae la dirección nueva y no la original');
     assert.equal(fuga, '[]', 'ningún archivo lleva la dirección del negocio original');
     assert.equal(extras, 'True True False');
+    // 4) Solo js/config.js: un único archivo, con la dirección nueva y solo esa línea distinta.
+    await page.fill('#in-exec', original);
+    await page.click('#btn-config');
+    await page.waitForFunction(() => /Esa es la dirección del negocio actual/.test(document.getElementById('revision').textContent));
+    await page.fill('#in-exec', NUEVA);
+    const [descargaCfg] = await Promise.all([page.waitForEvent('download'), page.click('#btn-config')]);
+    assert.equal(descargaCfg.suggestedFilename(), 'config.js');
+    const archivoCfg = path.join(dir, 'config.js');
+    await descargaCfg.saveAs(archivoCfg);
+    const nuevoCfg = fs.readFileSync(archivoCfg, 'utf8'), viejoCfg = fs.readFileSync(path.join(raiz, 'js/config.js'), 'utf8');
+    assert.ok(nuevoCfg.includes(NUEVA) && !nuevoCfg.includes(idOriginal), 'config.js con la dirección nueva y sin la original');
+    const a1 = viejoCfg.split('\n'), a2 = nuevoCfg.split('\n');
+    assert.equal(a1.length, a2.length);
+    assert.equal(a1.filter((l, i) => l !== a2[i]).length, 1, 'solo una línea distinta');
+
     console.log('OK navegador-paquete: ' + cuantos + ' archivos en el zip, config propia, sin rastro del negocio original');
   } finally { await b.close(); s.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

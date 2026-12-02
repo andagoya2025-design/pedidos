@@ -26,7 +26,9 @@
           <label for="in-negocio">Nombre del negocio (solo para el nombre del archivo)</label>
           <input class="entrada" id="in-negocio" name="negocio" maxlength="60" placeholder="Ej. Pizzería Don Luis">
         </div>
-        <button class="btn bloque" type="submit" id="btn-crear">Crear paquete</button>
+        <button class="btn bloque" type="submit" id="btn-crear">Crear paquete completo (.zip)</button>
+        <button class="btn secundario bloque" type="button" id="btn-config" style="margin-top:8px">Solo js/config.js corregido</button>
+        <span class="ayuda">«Solo js/config.js» descarga un único archivo, con la dirección puesta, para reemplazarlo en el repositorio del negocio.</span>
       </form>
 
       <section class="tarjeta" style="margin-top:14px">
@@ -115,7 +117,33 @@
       } finally { boton.disabled = false; }
     }
 
+    async function soloConfig() {
+      var boton = document.getElementById('btn-config'), f = document.getElementById('form-paquete');
+      pasos = []; pintar();
+      var exec = P.validarExec(f.exec.value);
+      var p1 = paso('Dirección del negocio');
+      if (!exec) return listo(p1, 'mal', 'Debe ser la /exec de Apps Script, con https://script.google.com/macros/s/…/exec');
+      listo(p1, 'ok');
+      boton.disabled = true;
+      try {
+        var p2 = paso('Lectura de js/config.js');
+        var cfg = P.prepararConfig(P.aTexto(await leer('js/config.js')), exec);
+        listo(p2, 'ok', 'Solo cambia la línea URL_SCRIPT');
+        var p3 = paso('Es una dirección distinta a la del negocio actual');
+        if (cfg.original && cfg.original === exec) return listo(p3, 'mal', 'Esa es la dirección del negocio actual. Use la del negocio nuevo.');
+        listo(p3, 'ok');
+        var p4 = paso('config.js listo');
+        var url = URL.createObjectURL(new Blob([cfg.texto], { type: 'text/javascript' }));
+        var a = document.createElement('a'); a.href = url; a.download = 'config.js'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+        listo(p4, 'ok', 'config.js · reemplace js/config.js en el repositorio del negocio');
+      } catch (err) {
+        var pe = paso('Error'); listo(pe, 'mal', err.message || String(err));
+      } finally { boton.disabled = false; }
+    }
+
     document.getElementById('form-paquete').addEventListener('submit', crear);
+    document.getElementById('btn-config').addEventListener('click', soloConfig);
   })();
   </script>
 </body>
