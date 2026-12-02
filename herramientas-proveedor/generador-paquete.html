@@ -20,7 +20,7 @@
         <div class="campo">
           <label for="in-exec">Dirección del script del negocio (la /exec)</label>
           <input class="entrada" id="in-exec" name="exec" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
-          <span class="ayuda">Sale en Apps Script: Implementar, Aplicación web.</span>
+          <span class="ayuda">Sale en Apps Script: Implementar, Aplicación web. Antes de crear nada se comprueba que responda y que sea el script correcto.</span>
         </div>
         <div class="campo">
           <label for="in-negocio">Nombre del negocio (solo para el nombre del archivo)</label>
@@ -29,12 +29,18 @@
         <div class="campo">
           <label for="in-archivo">Opcional: su propio config.js para corregir</label>
           <input class="entrada" id="in-archivo" type="file" accept=".js,text/javascript">
-          <span class="ayuda">Si lo deja vacío, se usa el config.js actual de este sitio. Si lo sube, se corrige ese archivo, con su misma versión.</span>
+          <span class="ayuda">Si lo deja vacío, se usa el config.js actual de este sitio. Si lo sube, se usa ese archivo (con su misma versión) en los dos botones.</span>
         </div>
         <button class="btn bloque" type="submit" id="btn-crear">Crear paquete completo (.zip)</button>
-        <button class="btn secundario bloque" type="button" id="btn-config" style="margin-top:8px">Solo js/config.js corregido</button>
-        <span class="ayuda">«Solo js/config.js» descarga un único archivo, con la dirección puesta, para reemplazarlo en el repositorio del negocio.</span>
+        <button class="btn secundario bloque" type="button" id="btn-config" style="margin-top:8px">Solo corrección (config.js + sw.js)</button>
+        <span class="ayuda">«Solo corrección» es para un negocio que ya usa la app: descarga un .zip pequeño con js/config.js y sw.js. Al subir los dos, los teléfonos dejan su copia vieja y toman la nueva solos.</span>
       </form>
+
+      <section class="tarjeta" id="aviso-subida" hidden style="margin-top:14px;border:3px solid var(--aviso);background:color-mix(in srgb, var(--aviso) 12%, var(--superficie))">
+        <h2 style="margin:0 0 8px;font-size:20px">⚠️ Antes de subir, lea esto</h2>
+        <div id="aviso-texto"></div>
+        <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Lista de comprobación</summary><ol id="aviso-lista" style="font-size:13px;margin:8px 0 0;padding-left:22px"></ol></details>
+      </section>
 
       <section class="tarjeta" style="margin-top:14px">
         <h2 style="margin:0 0 8px;font-size:18px">Revisión</h2>
@@ -53,13 +59,14 @@
     function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function pintar() {
       rev.innerHTML = pasos.map(function (p) {
-        var clase = p.estado === 'ok' ? 'ok' : p.estado === 'mal' ? 'mal' : '';
-        var nombre = p.estado === 'ok' ? 'Correcto' : p.estado === 'mal' ? 'Falla' : 'Pendiente';
+        var clase = p.estado === 'ok' ? 'ok' : p.estado === 'mal' ? 'mal' : p.estado === 'aviso' ? 'aviso' : '';
+        var nombre = p.estado === 'ok' ? 'Correcto' : p.estado === 'mal' ? 'Falla' : p.estado === 'aviso' ? 'Revisar' : 'Pendiente';
         return '<div class="estado-fila"><span>' + esc(p.texto) + (p.detalle ? '<br><small style="color:var(--texto-2)">' + esc(p.detalle) + '</small>' : '') + '</span><span class="etiqueta ' + clase + '">' + nombre + '</span></div>';
       }).join('');
     }
     function paso(texto) { var p = { texto: texto, estado: '', detalle: '' }; pasos.push(p); pintar(); return p; }
     function listo(p, estado, detalle) { p.estado = estado; p.detalle = detalle || ''; pintar(); }
+    function empezar() { pasos = []; pintar(); document.getElementById('aviso-subida').hidden = true; }
 
     function leer(ruta) {
       return fetch('../' + ruta + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
@@ -67,64 +74,114 @@
         return r.arrayBuffer();
       }).then(function (b) { return new Uint8Array(b); });
     }
-    function nombreArchivo(negocio) {
-      var base = String(negocio || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-      return 'mipedido-' + (base || 'negocio') + '.zip';
+    function slug(negocio) {
+      return String(negocio || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'negocio';
+    }
+    function descargar(bytes, tipo, nombre) {
+      var url = URL.createObjectURL(new Blob([bytes], { type: tipo }));
+      var a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+    }
+
+    /* Lee el config.js (el subido o el de este sitio) y cambia solo su línea URL_SCRIPT. */
+    async function configPropio(exec) {
+      var subido = document.getElementById('in-archivo').files[0];
+      var texto = subido ? await subido.text() : P.aTexto(await leer('js/config.js'));
+      var cfg = P.prepararConfig(texto, exec);
+      cfg.origen = subido ? 'Su archivo: ' + subido.name : 'El de este sitio';
+      cfg.minima = Number((/versionScriptMinima:\s*(\d+)/.exec(texto) || [])[1] || 0);
+      return cfg;
+    }
+
+    /* Abre la /exec del negocio (como lo hace la app) y revisa que sea el script correcto. */
+    async function revisarServidor(exec, vigente, minima) {
+      var p = paso('El script del negocio responde y es el correcto');
+      var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 25000), datos;
+      try {
+        var r = await fetch(exec, { cache: 'no-store', redirect: 'follow', signal: ctl.signal });
+        datos = await r.json();
+      } catch (e) {
+        listo(p, 'mal', 'No responde. En Apps Script: Implementar > Aplicación web, Ejecutar como «Yo» y acceso «Cualquiera». Si acaba de publicar, espere un minuto e intente otra vez.');
+        return false;
+      } finally { clearTimeout(t); }
+      var v = P.revisarServidor(datos, { vigente: vigente, minima: minima });
+      listo(p, v.estado, v.texto);
+      if (v.estado === 'mal') return false;
+      if (v.instalado && !window.confirm('Esta dirección YA está instalada para «' + (v.negocio || 'sin nombre') + '».\n\n¿Es ese mismo negocio? (Si es un negocio nuevo, pulse Cancelar y use su propia dirección.)')) {
+        listo(p, 'mal', 'Detenido: la dirección pertenece a «' + (v.negocio || 'sin nombre') + '». Use la /exec del negocio correcto.');
+        return false;
+      }
+      return true;
+    }
+
+    function mostrarAviso(html, lista) {
+      document.getElementById('aviso-texto').innerHTML = html;
+      document.getElementById('aviso-lista').innerHTML = (lista || []).map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('');
+      var caja = document.getElementById('aviso-subida'); caja.hidden = false;
+      try { caja.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* sin desplazamiento */ }
     }
 
     async function crear(ev) {
       ev.preventDefault();
       var boton = document.getElementById('btn-crear'), f = ev.target;
-      pasos = []; pintar();
+      empezar();
       var exec = P.validarExec(f.exec.value);
       var p1 = paso('Dirección del negocio');
       if (!exec) return listo(p1, 'mal', 'Debe ser la /exec de Apps Script, con https://script.google.com/macros/s/…/exec');
       listo(p1, 'ok');
       boton.disabled = true;
       try {
-        var p2 = paso('Lista de archivos del sitio');
+        var p2 = paso('Configuración propia del negocio');
+        var cfg = await configPropio(exec);
+        if (cfg.original && cfg.original === exec) return listo(p2, 'mal', 'Esa es la dirección del negocio actual. Use la del negocio nuevo.');
+        listo(p2, 'ok', cfg.origen + ' · solo cambia la línea URL_SCRIPT');
+
+        var p3 = paso('Lista de archivos del sitio');
         var lista = JSON.parse(P.aTexto(await leer('paquete-archivos.json')));
-        listo(p2, 'ok', lista.archivos.length + ' archivos');
+        var script = await leer(lista.script);
+        listo(p3, 'ok', lista.archivos.length + ' archivos');
 
-        var p3 = paso('Descarga de archivos');
-        var entradas = [], configTexto = '';
+        if (!(await revisarServidor(exec, P.versionScript(P.aTexto(script)), cfg.minima))) return;
+
+        var p4 = paso('Descarga de archivos');
+        var entradas = [{ ruta: lista.config, bytes: P.aBytes(cfg.texto) }];
         for (var i = 0; i < lista.archivos.length; i++) {
-          var ruta = lista.archivos[i], bytes = await leer(ruta);
-          if (ruta === lista.config) configTexto = P.aTexto(bytes); else entradas.push({ ruta: ruta, bytes: bytes });
+          var ruta = lista.archivos[i];
+          if (ruta === lista.config) continue;
+          var bytes = await leer(ruta);
+          if (ruta === 'sw.js') bytes = P.aBytes(P.marcarSW(P.aTexto(bytes)).texto);
+          entradas.push({ ruta: ruta, bytes: bytes });
         }
-        listo(p3, 'ok');
-
-        var p4 = paso('Configuración propia del negocio');
-        var cfg = P.prepararConfig(configTexto, exec);
-        entradas.unshift({ ruta: lista.config, bytes: P.aBytes(cfg.texto) });
-        listo(p4, 'ok', 'Solo cambió la línea URL_SCRIPT');
+        listo(p4, 'ok', 'sw.js con nombre de caché nuevo (los teléfonos se actualizan solos)');
 
         var p5 = paso('Ningún rastro del negocio original');
-        if (cfg.original && cfg.original === exec) { listo(p5, 'mal', 'Esa es la dirección del negocio actual. Use la del negocio nuevo.'); return; }
         var fugas = P.buscarFuga(entradas, cfg.original);
         if (fugas.length) { listo(p5, 'mal', 'La dirección original aparece en: ' + fugas.join(', ')); return; }
         listo(p5, 'ok');
 
         var p6 = paso('Script del servidor');
-        entradas.push({ ruta: 'script/Codigo.gs.txt', bytes: await leer(lista.script) });
+        entradas.push({ ruta: 'script/Codigo.gs.txt', bytes: script });
         var version = (/versionPantalla:\s*'([^']+)'/.exec(cfg.texto) || [])[1] || '';
-        entradas.push({ ruta: 'LEEME-INSTALACION.txt', bytes: P.aBytes(P.leemeInstalacion(f.negocio.value.trim(), version)) });
+        entradas.push({ ruta: 'LEEME-INSTALACION.txt', bytes: P.aBytes(P.leemeInstalacion(f.negocio.value.trim(), version, lista.archivos)) });
         listo(p6, 'ok');
 
         var p7 = paso('Paquete listo');
-        var zip = P.crearZip(entradas), nombre = nombreArchivo(f.negocio.value);
-        var url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
-        var a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+        var zip = P.crearZip(entradas), nombre = 'mipedido-' + slug(f.negocio.value) + '.zip';
+        descargar(zip, 'application/zip', nombre);
         listo(p7, 'ok', nombre + ' · ' + entradas.length + ' archivos · ' + Math.round(zip.length / 1024) + ' KB');
+        var total = lista.archivos.length + 1;
+        mostrarAviso('<p style="font-size:17px;margin:0 0 8px"><b>Sube TAMBIÉN las carpetas ' + esc(P.carpetasDe(lista.archivos).join(', ')) + ', arrastrándolas.</b></p>' +
+          '<p style="margin:0 0 6px">En GitHub: Add file &gt; Upload files y <b>arrastra</b> las carpetas y los archivos sueltos. No uses «choose your files»: se pierden las carpetas y la página sale en blanco.</p>' +
+          '<p style="margin:0 0 6px">No subas la carpeta <b>script</b>: ese código se pega en el Apps Script del negocio.</p>' +
+          '<p style="margin:0"><b>Comprueba: el sitio debe quedar con ' + total + ' archivos.</b></p>', lista.archivos.concat(['LEEME-INSTALACION.txt']));
       } catch (err) {
         var pe = paso('Error'); listo(pe, 'mal', err.message || String(err));
       } finally { boton.disabled = false; }
     }
 
-    async function soloConfig() {
+    async function soloCorreccion() {
       var boton = document.getElementById('btn-config'), f = document.getElementById('form-paquete');
-      pasos = []; pintar();
+      empezar();
       var exec = P.validarExec(f.exec.value);
       var p1 = paso('Dirección del negocio');
       if (!exec) return listo(p1, 'mal', 'Debe ser la /exec de Apps Script, con https://script.google.com/macros/s/…/exec');
@@ -132,25 +189,36 @@
       boton.disabled = true;
       try {
         var p2 = paso('Lectura de js/config.js');
-        var subido = document.getElementById('in-archivo').files[0];
-        var texto = subido ? await subido.text() : P.aTexto(await leer('js/config.js'));
-        var cfg = P.prepararConfig(texto, exec);
-        listo(p2, 'ok', (subido ? 'Su archivo: ' + subido.name : 'El de este sitio') + ' · solo cambia la línea URL_SCRIPT');
+        var cfg = await configPropio(exec);
+        listo(p2, 'ok', cfg.origen + ' · solo cambia la línea URL_SCRIPT');
         var p3 = paso('Es una dirección distinta a la del negocio actual');
         if (cfg.original && cfg.original === exec) return listo(p3, 'mal', 'Esa es la dirección del negocio actual. Use la del negocio nuevo.');
         listo(p3, 'ok');
-        var p4 = paso('config.js listo');
-        var url = URL.createObjectURL(new Blob([cfg.texto], { type: 'text/javascript' }));
-        var a = document.createElement('a'); a.href = url; a.download = 'config.js'; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
-        listo(p4, 'ok', 'config.js · reemplace js/config.js en el repositorio del negocio');
+
+        var script = await leer('servidor/Codigo.gs');
+        if (!(await revisarServidor(exec, P.versionScript(P.aTexto(script)), cfg.minima))) return;
+
+        var p4 = paso('sw.js con nombre de caché nuevo');
+        var verDe = function (t) { return (/versionPantalla:\s*'([^']+)'/.exec(t) || [])[1] || ''; };
+        var suya = verDe(cfg.texto), estaSitio = verDe(P.aTexto(await leer('js/config.js')));
+        if (suya !== estaSitio) return listo(p4, 'mal', 'Ese negocio está en la versión ' + (suya || '?') + ' y este generador en la ' + estaSitio + '. El sw.js no le corresponde: use «Crear paquete completo» y suba todo el sitio.');
+        var sw = P.marcarSW(P.aTexto(await leer('sw.js')));
+        listo(p4, 'ok', sw.version);
+
+        var p5 = paso('Corrección lista');
+        var zip = P.crearZip([{ ruta: 'js/config.js', bytes: P.aBytes(cfg.texto) }, { ruta: 'sw.js', bytes: P.aBytes(sw.texto) }]);
+        var nombre = 'correccion-' + slug(f.negocio.value) + '.zip';
+        descargar(zip, 'application/zip', nombre);
+        listo(p5, 'ok', nombre + ' · js/config.js y sw.js');
+        mostrarAviso('<p style="font-size:17px;margin:0 0 8px"><b>Sube los DOS archivos: js/config.js y sw.js.</b></p>' +
+          '<p style="margin:0">En GitHub: Add file &gt; Upload files y arrastra la carpeta <b>js</b> y el archivo <b>sw.js</b>. Reemplazan a los anteriores; lo demás no cambia. Los teléfonos se actualizan solos al volver a abrir la app.</p>', ['js/config.js', 'sw.js']);
       } catch (err) {
         var pe = paso('Error'); listo(pe, 'mal', err.message || String(err));
       } finally { boton.disabled = false; }
     }
 
     document.getElementById('form-paquete').addEventListener('submit', crear);
-    document.getElementById('btn-config').addEventListener('click', soloConfig);
+    document.getElementById('btn-config').addEventListener('click', soloCorreccion);
   })();
   </script>
 </body>

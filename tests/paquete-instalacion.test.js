@@ -112,3 +112,92 @@ test('el generador es una página aparte, sin indexar, y no entra en el paquete'
   assert.ok(!lista.archivos.some((a) => a.startsWith('herramientas-proveedor/')));
   assert.ok(!/AKfycb/.test(html + leer('herramientas-proveedor/paquete.js')), 'sin direcciones de negocios');
 });
+
+/* ===== Mejoras del generador (2/12/2026): revisión de la /exec, sw.js marcado y LEEME claro ===== */
+const MIPEDIDO_NUEVO = { ok: true, version: '3.1.42', version_num: 30142, data: { instalado: false, hojas: ['configuracion', 'locales', 'pedidos', 'motorizados', 'zonas_envio'].map((n) => ({ nombre: n, existe: false })), config: {} } };
+const conInstalado = (nombre) => ({ ...MIPEDIDO_NUEVO, data: { ...MIPEDIDO_NUEVO.data, instalado: true, config: { negocio_nombre: nombre } } });
+
+test('revisarServidor: distingue el script correcto, el de otro proyecto, uno viejo y uno ya instalado', () => {
+  const op = { vigente: 30142, minima: 30129 };
+  assert.equal(P.revisarServidor(MIPEDIDO_NUEVO, op).estado, 'ok');
+  const inst = P.revisarServidor(conInstalado('JosephMipedido'), op);
+  assert.equal(inst.estado, 'aviso'); assert.equal(inst.instalado, true); assert.equal(inst.negocio, 'JosephMipedido');
+  assert.match(inst.texto, /YA está instalado para «JosephMipedido»/);
+  // Script de otro proyecto (p. ej. AurosanaxMedic): responde, pero no tiene las hojas del sistema.
+  const otro = { ok: true, version: '9.9', version_num: 99999, data: { hojas: [{ nombre: 'pacientes' }, { nombre: 'citas' }] } };
+  assert.equal(P.revisarServidor(otro, op).estado, 'mal');
+  assert.match(P.revisarServidor(otro, op).texto, /NO es el script/);
+  [null, undefined, {}, 'html', { ok: false, error: 'x' }, { ok: true, data: {} }].forEach((malo) => assert.equal(P.revisarServidor(malo, op).estado, 'mal'));
+  assert.equal(P.revisarServidor({ ...MIPEDIDO_NUEVO, version_num: 30120 }, op).estado, 'mal', 'más viejo que el mínimo de la pantalla');
+  const viejo = P.revisarServidor({ ...MIPEDIDO_NUEVO, version_num: 30135 }, op);
+  assert.equal(viejo.estado, 'aviso', 'funciona pero hay uno más nuevo'); assert.match(viejo.texto, /más nuevo/);
+});
+
+test('versionScript lee el número del Codigo.gs vigente', () => {
+  assert.equal(P.versionScript(leer(lista.script)), 30142);
+  assert.equal(P.versionScript('sin versión'), 0);
+});
+
+test('marcarSW cambia solo la línea VERSION, sin acumular marcas, y rechaza un sw.js raro', () => {
+  const sw = leer('sw.js');
+  const r = P.marcarSW(sw, new Date(2026, 11, 2, 15, 30));
+  assert.match(r.version, /^app-[A-Za-z0-9._-]+-p202612021530$/);
+  const a = sw.split('\n'), b = r.texto.split('\n');
+  assert.equal(a.length, b.length);
+  assert.equal(a.filter((l, i) => l !== b[i]).length, 1, 'solo una línea distinta');
+  const otra = P.marcarSW(r.texto, new Date(2027, 0, 5, 8, 4));
+  assert.match(otra.version, /-p202701050804$/); assert.ok(!/-p\d{12}-p/.test(otra.version), 'la marca se reemplaza, no se suma');
+  assert.equal(otra.version.replace(/-p\d{12}$/, ''), r.version.replace(/-p\d{12}$/, ''));
+  assert.throws(() => P.marcarSW('var x = 1;'));
+  assert.throws(() => P.marcarSW("var VERSION = 'app-a';\nvar VERSION = 'app-b';"));
+});
+
+test('simulación: con el sw.js marcado el teléfono deja el config.js viejo y toma el nuevo', async () => {
+  const fuente = leer('sw.js');
+  const almacen = {};
+  const cachesFalsas = {
+    open: async (n) => { const c = (almacen[n] = almacen[n] || new Map()); const k = (r) => new URL(r.url || r, 'https://cliente.test/').pathname;
+      return { match: async (r) => c.get(k(r)), put: async (r, v) => c.set(k(r), v), addAll: async () => {}, keys: async () => [], delete: async () => true }; },
+    keys: async () => Object.keys(almacen), delete: async (n) => delete almacen[n], match: async () => undefined
+  };
+  const respuesta = (t) => ({ b: t, ok: true, type: 'basic', status: 200, redirected: false, headers: new Map(), clone() { return this; }, async text() { return t; }, body: t });
+  function arrancar(codigo, red) {
+    const oy = {};
+    const self = { location: { origin: 'https://cliente.test' }, registration: { scope: 'https://cliente.test/' }, addEventListener: (t, f) => (oy[t] = f), clients: { claim: async () => {}, matchAll: async () => [] }, skipWaiting: () => {}, caches: cachesFalsas };
+    vm.runInNewContext(codigo, { self, caches: cachesFalsas, URL, Promise, console, setTimeout, Headers: Map,
+      Response: class { constructor(b) { Object.assign(this, respuesta(b)); } },
+      fetch: async (r) => respuesta(red[new URL(r.url || r, 'https://cliente.test/').pathname] || '') });
+    return oy;
+  }
+  async function configDelTelefono(oy) {
+    let p; oy.fetch({ request: { method: 'GET', url: 'https://cliente.test/js/config.js', destination: 'script', mode: 'no-cors' }, respondWith: (x) => (p = x), waitUntil: () => {} });
+    const r = await p; return r.b;
+  }
+  assert.equal(await configDelTelefono(arrancar(fuente, { '/js/config.js': 'VIEJA' })), 'VIEJA');
+  // Problema real: solo se cambia config.js y el sw.js sigue igual -> el teléfono sigue con lo viejo.
+  assert.equal(await configDelTelefono(arrancar(fuente, { '/js/config.js': 'NUEVA' })), 'VIEJA');
+  // Con la mejora: sw.js marcado -> al activarse borra la caché vieja y toma el config.js nuevo.
+  const oy = arrancar(P.marcarSW(fuente).texto, { '/js/config.js': 'NUEVA' });
+  let w; oy.activate({ waitUntil: (x) => (w = x) }); await w;
+  assert.equal(await configDelTelefono(oy), 'NUEVA');
+});
+
+test('LEEME: dice arrastrar las carpetas, no subir «script», y trae la lista y el total', () => {
+  const t = P.leemeInstalacion('Pizzería', '3.1.70', lista.archivos);
+  assert.match(t, /ARRASTRE las carpetas css, iconos, img, js/);
+  assert.match(t, /MENOS la carpeta «script»/);
+  assert.match(t, new RegExp('quedar con ' + (lista.archivos.length + 1) + ' archivos'));
+  lista.archivos.forEach((a) => assert.ok(t.includes('  - ' + a), a));
+  assert.match(t, /«Cualquiera»/);
+  assert.doesNotMatch(t, /hoja plantilla aún no lo tiene/);
+  assert.deepEqual(P.carpetasDe(lista.archivos), ['css', 'iconos', 'img', 'js']);
+});
+
+test('el generador revisa la /exec antes de crear y usa el config.js subido en los dos botones', () => {
+  const html = leer('herramientas-proveedor/generador-paquete.html');
+  const crear = html.slice(html.indexOf('async function crear'), html.indexOf('async function soloCorreccion'));
+  const corr = html.slice(html.indexOf('async function soloCorreccion'));
+  [crear, corr].forEach((f) => { assert.match(f, /configPropio\(exec\)/); assert.match(f, /revisarServidor\(exec/); assert.match(f, /marcarSW/); });
+  assert.ok(crear.indexOf('revisarServidor(exec') < crear.indexOf("paso('Descarga de archivos')"), 'revisa antes de bajar archivos');
+  assert.match(html, /id="aviso-subida"/);
+});

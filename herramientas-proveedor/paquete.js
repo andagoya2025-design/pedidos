@@ -110,22 +110,89 @@
     return salida;
   }
 
-  function leemeInstalacion(negocio, version) {
+  /* Las carpetas que hay que subir arrastrándolas (de la lista del paquete). */
+  function carpetasDe(archivos) {
+    var vistas = {};
+    (archivos || []).forEach(function (a) { var i = a.indexOf('/'); if (i > 0) vistas[a.slice(0, i)] = true; });
+    return Object.keys(vistas).sort();
+  }
+
+  /* archivos: lista del sitio (paquete-archivos.json). Se suben los del sitio + este LEEME. */
+  function leemeInstalacion(negocio, version, archivos) {
+    var lista = archivos || [];
+    var carpetas = carpetasDe(lista);
+    var total = lista.length ? lista.length + 1 : 0;
     return [
       'MiPedido — paquete de instalación' + (negocio ? ' · ' + negocio : ''),
       'Versión de pantalla: ' + (version || ''),
       '',
       'ESTE PAQUETE YA TRAE LA DIRECCIÓN DEL NEGOCIO. No hay que editar ningún archivo.',
       '',
-      '1. Suba TODO el contenido de esta carpeta a su alojamiento (GitHub Pages, Cloudflare Pages u otro).',
-      '2. Abra la dirección del sitio y entre a /instalar.html.',
-      '3. Revise el diagnóstico, escriba el nombre del negocio y cree el usuario del dueño.',
-      '4. Ingrese a la aplicación con ese usuario.',
+      '1. Descomprima este .zip.',
+      '2. Suba al alojamiento todo lo que hay aquí, MENOS la carpeta «script».',
+      '   GitHub: Add file > Upload files y ARRASTRE las carpetas ' + carpetas.join(', ') + ' y los archivos sueltos.',
+      '   No use «choose your files»: así se pierden las carpetas y la página sale en blanco.',
+      '   Cloudflare Pages: arrastre la carpeta descomprimida completa.',
+      total ? '3. Compruebe: el sitio debe quedar con ' + total + ' archivos (lista al final).' : '3. Compruebe que se subieron todas las carpetas.',
+      '4. Abra el sitio > «Abrir el instalador» > revise el diagnóstico > nombre del negocio, dueño, usuario y clave.',
       '',
-      'La carpeta «script» trae el código del servidor (Codigo.gs). Solo se pega si la hoja plantilla aún no lo tiene.',
-      'Cada negocio debe tener su propia hoja de Google y su propio script publicado.'
-    ].join('\n') + '\n';
+      'La carpeta «script» trae el código del servidor (Codigo.gs) vigente. Es el que se pega en el Apps Script de la hoja de ESTE negocio.',
+      'Cada negocio debe tener su propia hoja de Google y su propio script publicado (acceso: «Cualquiera»).',
+      '',
+      lista.length ? 'ARCHIVOS QUE DEBEN QUEDAR EN EL SITIO (' + total + '):' : '',
+      lista.length ? lista.concat(['LEEME-INSTALACION.txt']).map(function (a) { return '  - ' + a; }).join('\n') : ''
+    ].join('\n').replace(/\n+$/, '') + '\n';
   }
 
-  return { validarExec: validarExec, leerUrlConfig: leerUrlConfig, prepararConfig: prepararConfig, buscarFuga: buscarFuga, crearZip: crearZip, crc32: crc32, aBytes: aBytes, aTexto: aTexto, leemeInstalacion: leemeInstalacion };
+  /* Pone un nombre de caché nuevo en sw.js para que los teléfonos que ya usan la app
+     dejen su copia vieja y bajen la nueva (sobre todo js/config.js). Solo cambia esa línea. */
+  var LINEA_SW = /^(\s*var\s+VERSION\s*=\s*)'(app-[A-Za-z0-9._-]+?)(?:-p\d{12})?'(\s*;.*)$/m;
+  function marcarSW(textoSW, fecha) {
+    var texto = String(textoSW || '');
+    var cuantas = (texto.match(new RegExp(LINEA_SW.source, 'gm')) || []).length;
+    if (cuantas !== 1) throw new Error('sw.js no tiene exactamente una línea VERSION. No se genera el paquete.');
+    var d = fecha || new Date();
+    var dos = function (n) { return (n < 10 ? '0' : '') + n; };
+    var marca = '-p' + d.getFullYear() + dos(d.getMonth() + 1) + dos(d.getDate()) + dos(d.getHours()) + dos(d.getMinutes());
+    var version = '';
+    var nuevo = texto.replace(LINEA_SW, function (_t, antes, base, despues) {
+      version = base + marca;
+      return antes + "'" + version + "'" + despues;
+    });
+    return { texto: nuevo, version: version };
+  }
+
+  /* Lee la versión numérica de un Codigo.gs (APP_VERSION_NUM). */
+  function versionScript(textoGs) {
+    var m = /var\s+APP_VERSION_NUM\s*=\s*(\d+)/.exec(String(textoGs || ''));
+    return m ? Number(m[1]) : 0;
+  }
+
+  /* Interpreta lo que devuelve la /exec al abrirla (accion estado).
+     opciones: { vigente: número del script del paquete, minima: número mínimo de la pantalla }
+     Devuelve { estado: 'ok' | 'aviso' | 'mal', texto, instalado, negocio }. */
+  function revisarServidor(respuesta, opciones) {
+    var o = opciones || {}, r = respuesta;
+    var hojas = r && r.data && Array.isArray(r.data.hojas) ? r.data.hojas.map(function (h) { return h && h.nombre; }) : [];
+    var esMiPedido = r && r.ok === true && typeof r.version_num === 'number' &&
+      ['pedidos', 'motorizados', 'zonas_envio', 'configuracion'].every(function (n) { return hojas.indexOf(n) >= 0; });
+    if (!esMiPedido) {
+      return { estado: 'mal', instalado: false, negocio: '', texto: 'Esa dirección responde, pero NO es el script de este sistema (¿se pegó el de otro proyecto?). Pegue el Codigo.gs del paquete y publique de nuevo.' };
+    }
+    var instalado = !!r.data.instalado;
+    var negocio = instalado && r.data.config ? String(r.data.config.negocio_nombre || '').trim() : '';
+    var v = r.version ? ' ' + r.version : '';
+    if (o.minima && r.version_num < o.minima) {
+      return { estado: 'mal', instalado: instalado, negocio: negocio, texto: 'El script' + v + ' es demasiado viejo para esta pantalla. Pegue el Codigo.gs del paquete y publique una «Nueva versión».' };
+    }
+    if (o.vigente && r.version_num < o.vigente) {
+      return { estado: 'aviso', instalado: instalado, negocio: negocio, texto: 'Responde el script' + v + ', pero hay uno más nuevo en el paquete. Conviene pegarlo y publicar una «Nueva versión».' + (instalado ? ' Ya instalado para «' + (negocio || 'sin nombre') + '».' : '') };
+    }
+    if (instalado) {
+      return { estado: 'aviso', instalado: true, negocio: negocio, texto: 'Script' + v + ' correcto, pero YA está instalado para «' + (negocio || 'sin nombre') + '».' };
+    }
+    return { estado: 'ok', instalado: false, negocio: '', texto: 'Script' + v + ' correcto y sin instalar: listo para un negocio nuevo.' };
+  }
+
+  return { validarExec: validarExec, leerUrlConfig: leerUrlConfig, prepararConfig: prepararConfig, buscarFuga: buscarFuga, crearZip: crearZip, crc32: crc32, aBytes: aBytes, aTexto: aTexto, leemeInstalacion: leemeInstalacion, carpetasDe: carpetasDe, marcarSW: marcarSW, versionScript: versionScript, revisarServidor: revisarServidor };
 });
