@@ -24,7 +24,7 @@ jobs:
           node-version: '20'
       - name: Sintaxis JavaScript cliente, restaurante y motorizados
         run: |
-          for f in js/*.js sw.js; do node --check "$f"; done
+          for f in js/*.js sw.js herramientas-proveedor/paquete.js; do node --check "$f"; done
           node --check js/pedir.js
           node --check js/pedidos.js
           node --check js/motorizados.js
@@ -78,6 +78,9 @@ jobs:
 
       - name: Enlace de pedido con redirección del alojamiento (service worker)
         run: node tests/navegador-sw-redireccion.cjs
+
+      - name: Generador de paquete de instalación (config propia y sin rastro del negocio original)
+        run: node tests/navegador-paquete.cjs
 
       - name: Configuración, Locales en el teléfono (sin texto aplastado)
         run: node tests/navegador-locales-movil.cjs

@@ -9,3 +9,7 @@ La URL de js/config.js en MAIN corresponde al negocio activo. No entregar esa co
 ## Entrega 3.1.58
 
 Consultar [lista de entrega](docs/ENTREGA-COMERCIAL-3.1.58.md). Esta rama es candidata de instalación, no un paquete listo para distribuir a terceros: primero aislar la URL de la instalación activa. No se autoriza publicación por el mero éxito de CI.
+
+## Paquete por negocio (generador)
+
+Para un negocio nuevo no se edita js/config.js a mano: abrir `herramientas-proveedor/generador-paquete.html` en el sitio del proveedor, pegar la /exec del negocio y descargar el .zip. El generador cambia solo la línea URL_SCRIPT, rechaza la dirección del negocio activo y revisa que ningún otro archivo la lleve. El .zip incluye el sitio, `script/Codigo.gs.txt` y un LEEME. El alojamiento y el código quedan en cuentas del proveedor; el cliente solo aporta su propio Google Drive, hoja y script. Al agregar un archivo al sitio, agregarlo también a `paquete-archivos.json` (una prueba lo exige).

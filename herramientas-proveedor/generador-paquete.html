@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1F1B16">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Generador de paquete · MiPedido</title>
+  <link rel="icon" href="../iconos/icono-192.png" type="image/png">
+  <link rel="stylesheet" href="../css/app.css">
+</head>
+<body>
+  <main class="ingreso">
+    <div class="ingreso-caja" style="max-width:560px">
+      <div class="marca-logo" aria-hidden="true">📦</div>
+      <h1>Generador de paquete</h1>
+      <p class="subtitulo">Para el proveedor. Pega la dirección del negocio nuevo y descarga su sitio ya configurado. No hay que editar ningún archivo.</p>
+
+      <form class="tarjeta" id="form-paquete" autocomplete="off">
+        <div class="campo">
+          <label for="in-exec">Dirección del script del negocio (la /exec)</label>
+          <input class="entrada" id="in-exec" name="exec" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+          <span class="ayuda">Sale en Apps Script: Implementar, Aplicación web.</span>
+        </div>
+        <div class="campo">
+          <label for="in-negocio">Nombre del negocio (solo para el nombre del archivo)</label>
+          <input class="entrada" id="in-negocio" name="negocio" maxlength="60" placeholder="Ej. Pizzería Don Luis">
+        </div>
+        <button class="btn bloque" type="submit" id="btn-crear">Crear paquete</button>
+      </form>
+
+      <section class="tarjeta" style="margin-top:14px">
+        <h2 style="margin:0 0 8px;font-size:18px">Revisión</h2>
+        <div class="estado-lista" id="revision" aria-live="polite"></div>
+      </section>
+    </div>
+  </main>
+  <script src="paquete.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var P = window.PAQUETE;
+    var rev = document.getElementById('revision');
+    var pasos = [];
+
+    function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function pintar() {
+      rev.innerHTML = pasos.map(function (p) {
+        var clase = p.estado === 'ok' ? 'ok' : p.estado === 'mal' ? 'mal' : '';
+        var nombre = p.estado === 'ok' ? 'Correcto' : p.estado === 'mal' ? 'Falla' : 'Pendiente';
+        return '<div class="estado-fila"><span>' + esc(p.texto) + (p.detalle ? '<br><small style="color:var(--texto-2)">' + esc(p.detalle) + '</small>' : '') + '</span><span class="etiqueta ' + clase + '">' + nombre + '</span></div>';
+      }).join('');
+    }
+    function paso(texto) { var p = { texto: texto, estado: '', detalle: '' }; pasos.push(p); pintar(); return p; }
+    function listo(p, estado, detalle) { p.estado = estado; p.detalle = detalle || ''; pintar(); }
+
+    function leer(ruta) {
+      return fetch('../' + ruta + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error(ruta + ' no se pudo leer (' + r.status + ').');
+        return r.arrayBuffer();
+      }).then(function (b) { return new Uint8Array(b); });
+    }
+    function nombreArchivo(negocio) {
+      var base = String(negocio || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      return 'mipedido-' + (base || 'negocio') + '.zip';
+    }
+
+    async function crear(ev) {
+      ev.preventDefault();
+      var boton = document.getElementById('btn-crear'), f = ev.target;
+      pasos = []; pintar();
+      var exec = P.validarExec(f.exec.value);
+      var p1 = paso('Dirección del negocio');
+      if (!exec) return listo(p1, 'mal', 'Debe ser la /exec de Apps Script, con https://script.google.com/macros/s/…/exec');
+      listo(p1, 'ok');
+      boton.disabled = true;
+      try {
+        var p2 = paso('Lista de archivos del sitio');
+        var lista = JSON.parse(P.aTexto(await leer('paquete-archivos.json')));
+        listo(p2, 'ok', lista.archivos.length + ' archivos');
+
+        var p3 = paso('Descarga de archivos');
+        var entradas = [], configTexto = '';
+        for (var i = 0; i < lista.archivos.length; i++) {
+          var ruta = lista.archivos[i], bytes = await leer(ruta);
+          if (ruta === lista.config) configTexto = P.aTexto(bytes); else entradas.push({ ruta: ruta, bytes: bytes });
+        }
+        listo(p3, 'ok');
+
+        var p4 = paso('Configuración propia del negocio');
+        var cfg = P.prepararConfig(configTexto, exec);
+        entradas.unshift({ ruta: lista.config, bytes: P.aBytes(cfg.texto) });
+        listo(p4, 'ok', 'Solo cambió la línea URL_SCRIPT');
+
+        var p5 = paso('Ningún rastro del negocio original');
+        if (cfg.original && cfg.original === exec) { listo(p5, 'mal', 'Esa es la dirección del negocio actual. Use la del negocio nuevo.'); return; }
+        var fugas = P.buscarFuga(entradas, cfg.original);
+        if (fugas.length) { listo(p5, 'mal', 'La dirección original aparece en: ' + fugas.join(', ')); return; }
+        listo(p5, 'ok');
+
+        var p6 = paso('Script del servidor');
+        entradas.push({ ruta: 'script/Codigo.gs.txt', bytes: await leer(lista.script) });
+        var version = (/versionPantalla:\s*'([^']+)'/.exec(cfg.texto) || [])[1] || '';
+        entradas.push({ ruta: 'LEEME-INSTALACION.txt', bytes: P.aBytes(P.leemeInstalacion(f.negocio.value.trim(), version)) });
+        listo(p6, 'ok');
+
+        var p7 = paso('Paquete listo');
+        var zip = P.crearZip(entradas), nombre = nombreArchivo(f.negocio.value);
+        var url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
+        var a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+        listo(p7, 'ok', nombre + ' · ' + entradas.length + ' archivos · ' + Math.round(zip.length / 1024) + ' KB');
+      } catch (err) {
+        var pe = paso('Error'); listo(pe, 'mal', err.message || String(err));
+      } finally { boton.disabled = false; }
+    }
+
+    document.getElementById('form-paquete').addEventListener('submit', crear);
+  })();
+  </script>
+</body>
+</html>
