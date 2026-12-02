@@ -18,10 +18,11 @@
  * ============================================================
  */
 
-var APP_VERSION = '3.1.41';
+var APP_VERSION = '3.1.42';
 // Marcador opaco, sin datos de pedidos. Una ejecución de Apps Script tiene su propio estado.
 var syncPendiente_ = false;
-var APP_VERSION_NUM = 30141; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
+var gpsPendiente_ = false, gpsSolo_ = false; // 3.1.42: los puntos GPS no mueven la señal general de sincronización
+var APP_VERSION_NUM = 30142; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
 var SESION_SEGUNDOS = 21600;  // 6 h; se renueva con cada uso
 var ROLES = ['dueno', 'cajero', 'motorizado'];
 
@@ -58,7 +59,8 @@ var HOJAS = {
   movimientos_inventario: [['id', 't'], ['fecha', 'd'], ['local_id', 't'], ['insumo_id', 't'], ['tipo', 't'], ['cantidad', 'n'], ['motivo', 't'], ['local_destino', 't'], ['usuario', 't']],
   recetas_plato: [['id', 't'], ['plato_id', 't'], ['insumo_id', 't'], ['cantidad', 'n']],
   caja: [['id', 't'], ['local_id', 't'], ['dia_trabajo', 'f'], ['apertura', 'd'], ['fondo', 'm'], ['abierta_por', 't'], ['cierre', 'd'], ['esperado', 'm'], ['contado', 'm'], ['diferencia', 'm'], ['cerrada_por', 't'], ['estado', 't']],
-  usuarios: [['id', 't'], ['usuario', 't'], ['nombre', 't'], ['rol', 't'], ['local_id', 't'], ['hash', 't'], ['sal', 't'], ['activo', 'b'], ['creado', 'd'], ['ultimo_acceso', 'd']],
+  usuarios: [['id', 't'], ['usuario', 't'], ['nombre', 't'], ['rol', 't'], ['local_id', 't'], ['hash', 't'], ['sal', 't'], ['activo', 'b'], ['creado', 'd'], ['ultimo_acceso', 'd'],
+    /* 3.1.42 */ ['celular', 't']],
   bitacora: [['fecha', 'd'], ['usuario', 't'], ['rol', 't'], ['local_id', 't'], ['modulo', 't'], ['accion', 't'], ['detalle', 't'], ['dispositivo', 't']],
   zonas_envio: [['id', 't'], ['local_id', 't'], ['nombre', 't'], ['costo', 'm'], ['minutos', 'n'], ['activo', 'b'], ['creado', 'd'], /* 3.1.6 */ ['lat', 'n'], ['lng', 'n'], ['radio_km', 'n'], ['minimo_domicilio', 'm']],
   caja_movimientos: [['id', 't'], ['caja_id', 't'], ['fecha', 'd'], ['tipo', 't'], ['monto', 'm'], ['forma', 't'], ['motivo', 't'], ['pedido_id', 't'], ['motorizado_id', 't'], ['usuario', 't']],
@@ -292,6 +294,7 @@ function ejecutar_(accion, data, token, inicio, dispositivo) {
     return responder_({ ok: false, codigo: (err && err.codigo) || 'ERROR', error: msg }, inicio);
   } finally {
     if (syncPendiente_) publicarRevisionSync_();
+    if (gpsPendiente_) publicarRevisionGps_(); // 3.1.42
   }
 }
 
@@ -299,9 +302,12 @@ function ejecutar_(accion, data, token, inicio, dispositivo) {
 function accionSyncRevision_() {
   var revision = '';
   try { revision = CacheService.getScriptCache().get('MIPEDIDO_SYNC_REV') || ''; } catch (e) {}
-  return { ok: true, data: { revision: revision } };
+  var gps = '';
+  try { gps = CacheService.getScriptCache().get('MIPEDIDO_GPS_REV') || ''; } catch (e) {} // 3.1.42
+  return { ok: true, data: gps ? { revision: revision, gps: gps } : { revision: revision } }; // la respuesta no cambia mientras no haya señal GPS
 }
 function marcarRevisionSync_(nombre) {
+  if (gpsSolo_ && (nombre === 'rastreo' || nombre === 'pedidos')) { gpsPendiente_ = true; return; } // 3.1.42: escritura de GPS: señal propia
   // No notificar escrituras de auditoría, sesiones ni otros registros ajenos a pedidos.
   if (['pedidos','pedido_detalle','pedido_cambios','clientes','motorizados','caja','caja_movimientos','liquidaciones_motorizado','turnos','rastreo','configuracion','zonas_envio','platos','locales'].indexOf(nombre) >= 0) syncPendiente_ = true;
 }
@@ -315,6 +321,13 @@ function publicarRevisionSync_() {
     try { CacheService.getScriptCache().remove('MIPEDIDO_SYNC_REV'); } catch (ignorado) {}
   }
 }
+
+/* >>> 3.1.42 señal GPS propia */
+function publicarRevisionGps_() {
+  gpsPendiente_ = false;
+  try { SpreadsheetApp.flush(); CacheService.getScriptCache().put('MIPEDIDO_GPS_REV', Utilities.getUuid(), 21600); } catch (e) { /* sin señal GPS: las pantallas siguen con su lectura periódica */ }
+}
+/* <<< 3.1.42 señal GPS propia */
 
 function responder_(obj, inicio) {
   obj = obj || {};
@@ -790,7 +803,7 @@ function accionUsuariosListar_() {
   var lista = leerTabla_('usuarios').map(function (r) {
     return {
       id: String(r.id), usuario: String(r.usuario), nombre: String(r.nombre), rol: String(r.rol),
-      local_id: String(r.local_id), activo: r.activo === true,
+      local_id: String(r.local_id), activo: r.activo === true, celular: String(r.celular || ''), // 3.1.42
       ultimo_acceso: r.ultimo_acceso instanceof Date ? r.ultimo_acceso.toISOString() : ''
     };
   });
@@ -804,6 +817,7 @@ function accionUsuarioGuardar_(data, ctx) {
   var rol = String(data.rol || '');
   var localId = limpiarTexto_(data.local_id, 40);
   var activo = data.activo !== false;
+  var celular = data.celular ? normalizarTelefono_(data.celular, leerConfig_().pais_codigo) : ''; // 3.1.42: opcional, para enviarle su acceso
   validarUsuario_(usuario);
   if (!nombre) throw fallo_('Escriba el nombre de la persona.');
   if (ROLES.indexOf(rol) < 0) throw fallo_('Elija un rol.');
@@ -826,14 +840,14 @@ function accionUsuarioGuardar_(data, ctx) {
       if (String(actual.id) === ctx.sesion.usuario_id && (!activo || rol !== 'dueno')) throw fallo_('No puede quitarse a sí mismo el rol de dueño ni desactivarse.');
       var duenosActivos = filas.filter(function (r) { return r.rol === 'dueno' && r.activo === true; }).length;
       if (actual.rol === 'dueno' && actual.activo === true && (rol !== 'dueno' || !activo) && duenosActivos <= 1) throw fallo_('Debe quedar al menos un dueño activo.');
-      var n = actualizarCampos_('usuarios', actual._fila, actual, { usuario: usuario, nombre: nombre, rol: rol, local_id: localId, activo: activo });
+      var n = actualizarCampos_('usuarios', actual._fila, actual, { usuario: usuario, nombre: nombre, rol: rol, local_id: localId, activo: activo, celular: Object.prototype.hasOwnProperty.call(data, 'celular') ? celular : String(actual.celular || '') });
       if (n && (!activo || rol !== String(actual.rol) || localId !== String(actual.local_id))) revocarSesiones_(String(actual.id));
       if (n) bitacora_(ctx.sesion, 'USUARIOS', activo ? 'EDITAR' : 'DESACTIVAR', usuario, ctx.dispositivo);
     } else {
       var clave = String(data.clave || '');
       validarClave_(clave);
       var sal = Utilities.getUuid();
-      agregarFilas_('usuarios', [[nuevoId_('USR'), usuario, nombre, rol, localId, hashClave2_(clave, sal), sal, activo, new Date(), '']]);
+      agregarFilas_('usuarios', [[nuevoId_('USR'), usuario, nombre, rol, localId, hashClave2_(clave, sal), sal, activo, new Date(), '', celular]]);
       bitacora_(ctx.sesion, 'USUARIOS', 'CREAR', usuario + ' (' + rol + ')', ctx.dispositivo);
     }
   } finally {
@@ -2027,6 +2041,28 @@ function accionPedidoRecuperar_(data) {
   return { ok: true, data: { encontrado: true, pedido: { numero: String(p.numero), clave_seguimiento: String(p.clave_seguimiento || ''), total: redondear_(p.total), estado: String(p.estado) } } };
 }
 
+/* >>> 3.1.42 freno de consultas públicas */
+/* Solo cuentan los FALLOS. La búsqueda por número + celular cuenta números distintos equivocados desde un mismo celular
+   (un pedido borrado que la app sigue consultando no bloquea a nadie); los cupones, los cupones que no existen. */
+function frenoRevisar_(clave, max, mensaje) {
+  if (Number(CacheService.getScriptCache().get(clave) || 0) >= max) throw fallo_(mensaje, 'FRENO');
+}
+function frenoAnotar_(clave, segundos) {
+  var cache = CacheService.getScriptCache();
+  cache.put(clave, String(Number(cache.get(clave) || 0) + 1), segundos);
+}
+function frenoBuscarRevisar_(tel) {
+  if (tel) frenoRevisar_('BUSQ_' + tel, 10, 'Demasiadas búsquedas con este celular. Espere 10 minutos o escríbanos por WhatsApp.');
+}
+function frenoBuscarFallo_(tel, numero) {
+  if (!tel) return;
+  var cache = CacheService.getScriptCache(), ultimo = 'BUSQN_' + tel;
+  if (cache.get(ultimo) === String(numero)) return;
+  cache.put(ultimo, String(numero), 600);
+  frenoAnotar_('BUSQ_' + tel, 600);
+}
+/* <<< 3.1.42 freno de consultas públicas */
+
 function accionPedidoConsultar_(data) {
   if (!estaInstalado_()) throw fallo_('El sistema aún no está instalado.', 'NO_INSTALADO');
   var p;
@@ -2038,8 +2074,9 @@ function accionPedidoConsultar_(data) {
   } else {
     var numero = limpiarTexto_(data.numero, 20).toUpperCase();
     var tel = normalizarTelefono_(data.telefono, leerConfig_().pais_codigo);
+    frenoBuscarRevisar_(tel); // 3.1.42
     p = leerTabla_('pedidos').filter(function (x) { return String(x.numero) === numero && String(x.telefono) === tel; })[0];
-    if (!p) throw fallo_('No encontramos ese pedido con ese número de celular.', 'NO_EXISTE');
+    if (!p) { frenoBuscarFallo_(tel, numero); throw fallo_('No encontramos ese pedido con ese número de celular.', 'NO_EXISTE'); } // 3.1.42
   }
   var cfgC = leerConfig_();
   /* 3.1.1: pedido que salió «En camino» antes de actualizar el script: se le crea su código ahora. */
@@ -2310,7 +2347,11 @@ function accionCuponValidar_(data) {
   var productos = {}; leerTabla_('platos').forEach(function (p) { productos[String(p.id)] = p; });
   var subtotal=cotizarLineasCreacion_(data.items,productos,localId,{}).subtotal;
   if (!subtotal) throw fallo_('Agregue platos antes de aplicar un cupón.', 'CUPON');
-  var r = validarCupon316_(codigo, localId, tel, subtotal, leerTabla_('pedidos'));
+  frenoRevisar_('CUPG', 40, 'Se probaron demasiados cupones. Espere 10 minutos.'); // 3.1.42
+  if (tel) frenoRevisar_('CUPT_' + tel, 8, 'Probaste demasiados cupones. Espera 10 minutos.');
+  var r;
+  try { r = validarCupon316_(codigo, localId, tel, subtotal, leerTabla_('pedidos')); }
+  catch (e) { if (e && e.publico && e.message === 'Ese cupón no está disponible.') { frenoAnotar_('CUPG', 600); if (tel) frenoAnotar_('CUPT_' + tel, 600); } throw e; }
   return { ok: true, data: { codigo: codigo, descuento: r.descuento, subtotal: subtotal } };
 }
 
@@ -3739,10 +3780,12 @@ function accionPedidoCalificar_(data) {
   var tel = normalizarTelefono_(data.telefono, leerConfig_().pais_codigo);
   var estrellas = Math.round(numero_(data.estrellas));
   if (!(estrellas >= 1 && estrellas <= 5)) throw fallo_('Elija de 1 a 5 estrellas.');
+  if (!/^PED-\d{4,}-[a-z0-9]{6,12}$/i.test(limpiarTexto_(data.s, 40))) frenoBuscarRevisar_(tel); // 3.1.42
   var lock = candado_(), p;
   try {
     var sgC = /^(PED-\d{4,})-([a-z0-9]{6,12})$/i.exec(limpiarTexto_(data.s, 40)); // 3.1.3: también con el enlace del pedido
     p = leerTabla_('pedidos').filter(function (x) { return sgC ? (String(x.numero) === sgC[1].toUpperCase() && String(x.clave_seguimiento || '') === sgC[2].toLowerCase()) : (String(x.numero) === numero && String(x.telefono) === tel); })[0];
+    if (!p && !sgC) frenoBuscarFallo_(tel, numero); // 3.1.42
     if (!p) throw fallo_('No encontramos ese pedido con ese número de celular.', 'NO_EXISTE');
     if (String(p.estado) !== 'Entregado') throw fallo_('Podrá calificar cuando reciba su pedido.');
     if (numero_(p.calificacion) > 0) throw fallo_('Este pedido ya fue calificado. ¡Gracias!', 'DUPLICADO');
@@ -4153,7 +4196,7 @@ function guardarRastreoGps_(data, ids, ctx) {
     });
     // Escribir primero los puntos, después las confirmaciones. Ante un fallo la fila persistida permite recuperar sin repetir.
     if (filas.length || cambios.length) {
-      escritura = true;
+      escritura = true; gpsSolo_ = true; // 3.1.42: solo puntos GPS y «ultima_senal»
       if (filas.length) { agregarFilas_('rastreo', filas); SpreadsheetApp.flush(); }
       cambios.forEach(function (c) { actualizarCampos_('pedidos', c.p._fila, c.p, { ultima_senal:c.fecha }); });
       SpreadsheetApp.flush();
@@ -4162,7 +4205,7 @@ function guardarRastreoGps_(data, ids, ctx) {
   } catch (e) {
     if (escritura) { try { SpreadsheetApp.flush(); } catch (ignorado) {} }
     throw e;
-  } finally { lock.releaseLock(); }
+  } finally { gpsSolo_ = false; lock.releaseLock(); }
 }
 
 /* ---------- 13.3b Ayuda del motorizado (3.1.33) ----------

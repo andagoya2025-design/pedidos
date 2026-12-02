@@ -4,6 +4,7 @@
 // y (4) las versiones. Se revierte ese cambio exacto y el resultado debe ser idéntico al TXT 3.1.40 (y de ahí hacia atrás por proteger-ideal).
 const assert=require('node:assert/strict'),fs=require('node:fs');
 module.exports.servidor=function(src){
+ src=require('./proteger-gps-limites.cjs').servidor(src);
  assert.equal(src,fs.readFileSync('servidor/Codigo_MiPedido_3.1.41.txt','utf8'),'TXT 3.1.41 idéntico a Codigo.gs');
  const ini='/* >>> 3.1.41 listo para retirar */',fin='/* <<< 3.1.41 listo para retirar */\n\n';
  const i=src.indexOf(ini),j=src.indexOf(fin);

@@ -314,6 +314,7 @@
         '<div class="fila-campos"><div class="campo"><label for="us-rol">Rol</label><select class="entrada" id="us-rol" name="rol">' +
         ['dueno', 'cajero', 'motorizado'].map(function (r) { return '<option value="' + r + '"' + (r === u.rol ? ' selected' : '') + '>' + APP.nombreRol(r) + '</option>'; }).join('') +
         '</select></div><div class="campo" id="us-local-campo"><label for="us-local">Local</label><select class="entrada" id="us-local" name="local_id"><option value="">Elegir…</option>' + opcionesLocal + '</select></div></div>' +
+        '<div class="campo"><label for="us-celular">Celular (opcional)</label><input class="entrada" id="us-celular" name="celular" inputmode="tel" maxlength="20" value="' + UI.esc(u.celular || '') + '"><span class="ayuda">Sirve para enviarle su acceso directo por WhatsApp.</span></div>' + /* 3.1.70 celular */
         (nuevo ? '<div class="campo"><label for="us-clave">Clave inicial</label><input class="entrada" id="us-clave" name="clave" type="text" autocomplete="off" minlength="6"><span class="ayuda">Mínimo 6 caracteres. La persona puede cambiarla si el propietario lo autoriza en Seguridad.</span></div>' : '') +
         '<label class="interruptor"><input type="checkbox" name="activo"' + (u.activo ? ' checked' : '') + '> Usuario activo</label></form>',
       alAbrir: function (v) {
@@ -327,6 +328,7 @@
         { texto: 'Guardar', valor: 'guardar', antes: function (v) {
           datos = UI.leerFormulario(UI.$('#form-usuario', v));
           datos.usuario = datos.usuario.toLowerCase().replace(/\s+/g, ''); // «motorizado 1» -> «motorizado1»
+          if (datos.celular && UI.digitos(datos.celular).length < 7) { UI.aviso('Escriba un celular válido o déjelo vacío.', 'error'); return false; } /* 3.1.70 celular */
           var malo = !datos.nombre ? 'Escriba el nombre.' : !/^[a-z0-9._-]{3,30}$/.test(datos.usuario) ? 'Usuario no válido: 3 a 30 letras o números, sin espacios.' :
             (datos.rol !== 'dueno' && !datos.local_id) ? 'Elija el local.' : (nuevo && (datos.clave || '').length < 6) ? 'La clave debe tener al menos 6 caracteres.' : '';
           if (malo) { UI.aviso(malo, 'error'); return false; }
@@ -357,7 +359,7 @@
       html: '<pre style="white-space:pre-wrap;font:inherit;background:var(--superficie-2);border-radius:14px;padding:12px;margin:0 0 12px">' + UI.esc(texto) + '</pre>',
       botones: [{ texto: 'Cerrar', valor: false, clase: 'secundario' }, { texto: '💬 Enviar por WhatsApp', valor: true }]
     });
-    if (enviar) UI.compartirWhatsApp(texto);
+    if (enviar) UI.compartirWhatsApp(texto, u.celular); /* 3.1.70 celular */
   }
 
   async function restablecerClave(u) {

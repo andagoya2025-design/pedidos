@@ -4,11 +4,11 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const gs = fs.readFileSync('servidor/Codigo.gs', 'utf8'), pd = fs.readFileSync('js/pedidos.js', 'utf8'), pc = fs.readFileSync('js/pedir.js', 'utf8');
 const fn = (src, nombre) => { const i = src.indexOf('function ' + nombre + '('); assert.ok(i >= 0, nombre); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
 
-test('servidor: columna listo, acción para dueño y cajero, versión 3.1.41', () => {
+test('servidor: columna listo, acción para dueño y cajero (versión actual en listo-retirar)', () => {
   assert.match(gs, /\['listo', 'd'\]/);
   assert.match(gs, /pedidoListo:\s+\{ tipo: 'sesion',\s+roles: \['dueno', 'cajero'\], fn: accionPedidoListo_ \}/);
-  assert.match(gs, /APP_VERSION = '3\.1\.41'/); assert.match(gs, /APP_VERSION_NUM = 30141/);
-  assert.equal(gs, fs.readFileSync('servidor/Codigo_MiPedido_3.1.41.txt', 'utf8'));
+  assert.match(gs, /APP_VERSION = '3\.1\.4[12]'/); assert.match(gs, /APP_VERSION_NUM = 3014[12]/);
+  assert.equal(require('./proteger-gps-limites.cjs').servidor(gs), fs.readFileSync('servidor/Codigo_MiPedido_3.1.41.txt', 'utf8'));
 });
 test('servidor: solo Preparando, solo retiro/mesa, respeta cambios pendientes y pago, no repite, deja bitácora', () => {
   const f = fn(gs, 'accionPedidoListo_');
