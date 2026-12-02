@@ -224,6 +224,7 @@
 
   async function abrirApp(sesion, publico, nuevoIngreso) {
     if (/\/driver(\.html)?\/?$/.test(global.location.pathname) && sesion.rol !== 'motorizado') { MEM.limpiarSesion(); return mostrarIngreso('Este acceso es exclusivo para motorizados.'); }
+    if (/\/caja(\.html)?\/?$/.test(global.location.pathname) && sesion.rol !== 'cajero') { MEM.limpiarSesion(); return mostrarIngreso('Este acceso es exclusivo para cajeros.'); } /* 3.1.68 */
     MEM.guardar('sesion', sesion); // para abrir sin internet (solo datos de la persona, nunca listas ajenas)
     APP.sesion = sesion;
     APP.publico = publico || {};

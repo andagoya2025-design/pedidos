@@ -16,8 +16,8 @@ test('el motorizado recibe el enlace de su app (driver.html), con cualquier form
     assert.ok(t.includes('1) Abre: '+base+'driver.html\n'),h+' '+rol+'\n'+t);
   }
 });
-test('dueño y cajero siguen recibiendo el enlace principal, sin driver',()=>{
-  for(const h of URLS)for(const rol of ['dueno','Dueño','Cajero / cocina','cajero','']){
+test('el dueño sigue recibiendo el enlace principal, sin driver (3.1.68: el cajero tiene el suyo, ver caja-independiente.test.js)',()=>{
+  for(const h of URLS)for(const rol of ['dueno','Dueño','']){
     const UI=cargar(h),base=UI.enlaceApp(),t=UI.textoAcceso('Ana','ana','x',rol);
     assert.ok(t.includes('1) Abre: '+base+'\n'),h+' '+rol);
     assert.ok(!t.includes('driver'),h+' '+rol);

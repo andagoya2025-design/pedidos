@@ -48,7 +48,7 @@
       pasos.push(fila('Sistema instalado', 'ok', (estado.config && estado.config.negocio_nombre) || ''));
       pasos.push(fila('Hojas del sistema', faltan ? 'aviso' : 'ok', faltan ? 'Faltan ' + faltan + ' hoja(s). No borre hojas del sistema.' : ''));
       pintar();
-      d.insertAdjacentHTML('beforeend', '<div class="acciones"><a class="btn bloque" href="./">MiPedido Pro</a><a class="btn bloque" href="./pedir.html">MiPedido Cliente</a><a class="btn bloque" href="./driver.html">MiPedido Driver</a><p>Instalación existente: conserve la base y la URL /exec. Haga respaldo antes de actualizar.</p></div>');
+      d.insertAdjacentHTML('beforeend', '<div class="acciones"><a class="btn bloque" href="./">MiPedido Pro</a><a class="btn bloque" href="./pedir.html">MiPedido Cliente</a><a class="btn bloque" href="./driver.html">MiPedido Driver</a><a class="btn bloque" href="./caja.html">MiPedido Caja</a><p>Instalación existente: conserve la base y la URL /exec. Haga respaldo antes de actualizar.</p></div>');
       return;
     }
     pasos.push(fila('Sistema instalado', 'aviso', 'Todavía no. Complete los datos de abajo.'));

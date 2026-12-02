@@ -8,7 +8,7 @@
  * - Nunca guarda datos del negocio: los pedidos van siempre al servidor.
  * ============================================================
  */
-var VERSION = 'app-3.1.82-qr-seguimiento';
+var VERSION = 'app-3.1.83-caja-independiente';
 var FOTOS = 'fotos-1';      // 3.1: fotos de platos (sobrevive a las actualizaciones)
 var MAX_FOTOS = 150;
 
@@ -29,6 +29,8 @@ var ARCHIVOS = [
   'manifest-cliente.json',
   'manifest-driver.json',
   'driver.html',
+  'manifest-caja.json',
+  'caja.html',
   'js/pwa-cliente.js',
   'css/app.css',
   'css/modulos.css',
@@ -172,6 +174,7 @@ self.addEventListener('notificationclick', function (e) {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (lista) {
     for (var i = 0; i < lista.length; i++) {
+      if (/\/caja(\.html)?\/?$/.test(new URL(lista[i].url).pathname) && 'focus' in lista[i]) { lista[i].navigate(lista[i].url.split('#')[0] + '#pedidos'); return lista[i].focus(); } /* 3.1.68: la app Caja se enfoca a sí misma, no abre la del administrador */
       if (!/\/(pedir|driver)(\.html)?\/?([?#]|$)/.test(new URL(lista[i].url).pathname + (new URL(lista[i].url).search || '')) && 'focus' in lista[i]) { lista[i].navigate(self.registration.scope + '#pedidos'); return lista[i].focus(); }
     }
     return self.clients.openWindow(self.registration.scope + '#pedidos');
