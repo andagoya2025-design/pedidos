@@ -2,7 +2,7 @@
 // Prototipo descartable: no cambia js/pedir.js en disco, servidor ni datos reales.
 const fs=require('node:fs'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process'),{chromium,webkit,devices}=require('playwright');
 const read=p=>fs.readFileSync(p,'utf8'),base='2f67aec5503a66d95d8f8352d3d06b5c2c0fc45d';
-for(const p of ['js/ui.js','js/app.js','js/datos.js','js/motorizados.js','js/pedidos.js','js/voz.js','js/notificaciones.js','js/avisos-cliente.js','servidor/Codigo.gs'])assert.equal(p==='servidor/Codigo.gs'?require('./proteger-monitoreo.cjs')(require('./proteger-ayuda.cjs')(read(p))):p==='js/motorizados.js'?require('./proteger-motorizado.cjs')(read(p)):p==='js/pedidos.js'?require('./proteger-ayuda-admin.cjs').pedidos(read(p)):p==='js/notificaciones.js'?require('./proteger-ayuda-admin.cjs').notificaciones(read(p)):p==='js/datos.js'?require('./proteger-rutas.cjs').datos(require('./proteger-caja.cjs').datos(read(p))):p==='js/app.js'?require('./proteger-rutas.cjs').app(require('./proteger-caja.cjs').app(read(p))):read(p),execFileSync('git',['show',base+':'+p],{encoding:'utf8'}),p);
+for(const p of ['js/ui.js','js/app.js','js/datos.js','js/motorizados.js','js/pedidos.js','js/voz.js','js/notificaciones.js','js/avisos-cliente.js','servidor/Codigo.gs'])assert.equal(p==='servidor/Codigo.gs'?require('./proteger-monitoreo.cjs')(require('./proteger-ayuda.cjs')(read(p))):p==='js/motorizados.js'?require('./proteger-motorizado.cjs')(read(p)):p==='js/pedidos.js'?require('./proteger-ayuda-admin.cjs').pedidos(require('./proteger-listo.cjs').pedidos(read(p))):p==='js/notificaciones.js'?require('./proteger-ayuda-admin.cjs').notificaciones(read(p)):p==='js/datos.js'?require('./proteger-rutas.cjs').datos(require('./proteger-caja.cjs').datos(read(p))):p==='js/app.js'?require('./proteger-rutas.cjs').app(require('./proteger-caja.cjs').app(read(p))):read(p),execFileSync('git',['show',base+':'+p],{encoding:'utf8'}),p);
 const source=read('js/pedir.js');
 const gs=read('servidor/Codigo.gs');
 function extract(s,n){let i=s.indexOf('function '+n+'('),j=s.indexOf('\nfunction ',i+1);assert.ok(i>=0&&j>i,n);return s.slice(i,j)}
@@ -15,7 +15,7 @@ function fixture(n,mode='SI'){
  const q={...fn.importesCreacion_(cot.subtotal,3,0,0,.5,menu.config),subtotal:cot.subtotal,envio:3,descuento:0,premio:0,propina:.5,detalle:cot.detalleFilas};q.firma=JSON.stringify([q.detalle,q.subtotal,q.envio,q.descuento,q.premio,q.propina,q.iva,q.total]);
  return {menu,items,q};
 }
-require('./proteger-revision-inicial.cjs')(require('./proteger-entrega-clara.cjs').pedir(source));
+require('./proteger-revision-inicial.cjs')(require('./proteger-entrega-clara.cjs').pedir(require('./proteger-listo.cjs').pedir(source)));
 let patched=source;
 let boot=patched.indexOf("  document.addEventListener('DOMContentLoaded', function () {");assert.ok(boot>0);
 patched=patched.slice(0,boot)+String.raw`

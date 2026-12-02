@@ -370,6 +370,11 @@
     if (p.estado === 'Preparando') principal = dom
       ? (p.motorizado_id ? '<button class="btn chico" type="button" data-accion="despachar" data-id="' + UI.esc(p.id) + '">🛵 Despachar</button>' : '<button class="btn chico" type="button" data-accion="asignar" data-id="' + UI.esc(p.id) + '">🛵 Asignar motorizado</button>')
       : '<button class="btn chico" type="button" data-accion="entregar" data-id="' + UI.esc(p.id) + '">' + (UI.tipoEntrega(p) === 'mesa' ? '🍽️ Marcar servido' : '📦 Marcar entregado') + '</button>';
+    /* >>> 3.1.69 listo para retirar */
+    if (p.estado === 'Preparando' && !dom) principal = (p.listo
+      ? '<span class="hecho-final">✅ Listo' + (p.listo ? ' a las ' + UI.esc(UI.hora(p.listo)) : '') + ' · esperando que lo ' + (UI.tipoEntrega(p) === 'mesa' ? 'sirvan' : 'retiren') + '</span> '
+      : '<button class="btn chico" type="button" data-accion="listo" data-id="' + UI.esc(p.id) + '">✅ Listo para ' + (UI.tipoEntrega(p) === 'mesa' ? 'servir' : 'retirar') + '</button> ') + principal;
+    /* <<< 3.1.69 listo para retirar */
     // 3.0: pago digital sin verificar → primero verificar (el servidor tampoco deja despachar).
     var sinPago = UI.esDigital(p.forma_pago) && !p.pago_verificado && (p.estado === 'Preparando' || p.estado === 'Recibido');
     if (sinPago && (verificarActivo() || preparaTrasVerificar())) {
@@ -449,6 +454,9 @@
     var ver = '\n👉 Mira cómo va tu pedido: ' + link;
     var misPed = p.cliente_clave ? '\n📋 Todos tus pedidos: ' + UI.enlaceApp() + 'pedir.html?c=' + p.cliente_clave : ''; // 3.1.5: enlace personal «Mis pedidos»
     var pagar = UI.esDigital(p.forma_pago) ? (p.pago_verificado ? 'pagado ✅' : 'por ' + (p.forma_pago === 'deuna' ? 'Deuna' : 'transferencia')) : 'en efectivo';
+    /* >>> 3.1.69 listo para retirar */
+    if (p.estado === 'Preparando' && tipo !== 'domicilio' && p.listo) return '¡' + p.cliente_nombre + ', tu pedido ' + p.numero + ' ya está listo! ✅' + (tipo === 'mesa' ? ' Enseguida te lo servimos.' : ' Pasa a retirarlo y muestra tu código QR.') + ver;
+    /* <<< 3.1.69 listo para retirar */
     if (p.estado === 'Preparando' && tipo !== 'domicilio') return 'Hola ' + p.cliente_nombre + ', tu pedido ' + p.numero + ' ya se está preparando 👨‍🍳.' + (p.hora_estimada ? ' Estará listo a las ' + UI.hora(p.hora_estimada) + '.' : '') + ver;
     if (p.estado === 'Entregado' && tipo !== 'domicilio') return '¡Gracias por tu compra, ' + p.cliente_nombre + '! ' + neg + '\n⭐ Califícanos aquí: ' + link;
     var t = {
@@ -470,6 +478,9 @@
     var p = buscar(id);
     if (!p) return;
     if (que === 'preparar') return guardar(boton, 'pedidoEstado', { id: id, desde: p.estado, a: 'Preparando' }, p.numero + ' en preparación.');
+    /* >>> 3.1.69 listo para retirar */
+    if (que === 'listo') return guardar(boton, 'pedidoListo', { id: id, desde: p.estado }, p.numero + ' listo para ' + (UI.tipoEntrega(p) === 'mesa' ? 'servir' : 'retirar') + '.');
+    /* <<< 3.1.69 listo para retirar */
     if (que === 'despachar') return guardar(boton, 'pedidoEstado', { id: id, desde: p.estado, a: 'En camino' }, p.numero + ' en camino.');
     if (que === 'entregar') {
       var ok = await UI.confirmar('¿Marcar ' + p.numero + ' como entregado?', p.forma_pago === 'efectivo' ? 'Cobro en efectivo: ' + UI.dinero(p.total) + '.' : 'Pago por transferencia.', 'Sí, entregado');

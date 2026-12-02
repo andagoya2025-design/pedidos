@@ -18,10 +18,10 @@
  * ============================================================
  */
 
-var APP_VERSION = '3.1.40';
+var APP_VERSION = '3.1.41';
 // Marcador opaco, sin datos de pedidos. Una ejecución de Apps Script tiene su propio estado.
 var syncPendiente_ = false;
-var APP_VERSION_NUM = 30140; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
+var APP_VERSION_NUM = 30141; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
 var SESION_SEGUNDOS = 21600;  // 6 h; se renueva con cada uso
 var ROLES = ['dueno', 'cajero', 'motorizado'];
 
@@ -42,7 +42,8 @@ var HOJAS = {
     /* 3.1 */ ['codigo_entrega', 't'], ['ultima_senal', 'd'],
     /* 3.1.3 */ ['clave_seguimiento', 't'],
     /* 3.1.5 */ ['cuenta_pago', 't'], ['pago_verificado_fecha', 'd'],
-    /* 3.1.6 */ ['distancia_km', 'n'], ['hora_ventana_fin', 'd'], ['incidencia_motivo', 't'], ['anulado_por', 't'], ['propina_pago_json','t']],
+    /* 3.1.6 */ ['distancia_km', 'n'], ['hora_ventana_fin', 'd'], ['incidencia_motivo', 't'], ['anulado_por', 't'], ['propina_pago_json','t'],
+    /* 3.1.41 */ ['listo', 'd']],
   pedido_detalle: [['id', 't'], ['pedido_id', 't'], ['plato_id', 't'], ['nombre', 't'], ['precio', 'm'], ['cantidad', 'n'], ['extras', 't'], ['total_linea', 'm']],
   clientes: [['id', 't'], ['telefono', 't'], ['nombre', 't'], ['direccion', 't'], ['referencia', 't'], ['lat', 'n'], ['lng', 'n'], ['pedidos', 'n'], ['total_gastado', 'm'], ['ultimo_pedido', 'd'], ['creado', 'd'],
     /* 3.0 */ ['entregados', 'n'], ['sellos', 'n'],
@@ -185,6 +186,7 @@ var ACCIONES = {
   clientesListar:     { tipo: 'dueno',   fn: accionClientesListar_ },
   pedidosListar:      { tipo: 'sesion',  roles: ['dueno', 'cajero'], fn: accionPedidosListar_ },
   pedidoEstado:       { tipo: 'sesion',  roles: ['dueno', 'cajero'], fn: accionPedidoEstado_ },
+  pedidoListo:        { tipo: 'sesion',  roles: ['dueno', 'cajero'], fn: accionPedidoListo_ }, // 3.1.41
   pedidoAsignar:      { tipo: 'sesion',  roles: ['dueno', 'cajero'], fn: accionPedidoAsignar_ },
   pedidoAnular:       { tipo: 'sesion',  roles: ['dueno', 'cajero'], fn: accionPedidoAnular_ },
   pedidoUbicacion:    { tipo: 'sesion',  roles: ['dueno', 'cajero'], fn: accionPedidoUbicacion_ },
@@ -2049,7 +2051,7 @@ function accionPedidoConsultar_(data) {
   var cli = leerTabla_('clientes').filter(function (c) { return String(c.id) === String(p.cliente_id); })[0];
   return { ok: true, data: { numero: String(p.numero), seguimiento: String(p.clave_seguimiento || '') ? String(p.numero) + '-' + String(p.clave_seguimiento) : '', estado: String(p.estado), creado: iso_(p.creado),
     forma_pago: String(p.forma_pago), pago_verificado: p.pago_verificado === true, cuenta_pago: String(p.cuenta_pago || ''), /* 3.1.5 */
-    preparando: iso_(p.preparando), en_camino: iso_(p.en_camino), entregado: iso_(p.entregado), hora_estimada: iso_(p.hora_estimada), total: redondear_(p.total),
+    preparando: iso_(p.preparando), en_camino: iso_(p.en_camino), entregado: iso_(p.entregado), listo: iso_(p.listo), /* 3.1.41 */ hora_estimada: iso_(p.hora_estimada), total: redondear_(p.total),
     detalle: detallePorPedido_([String(p.id)])[String(p.id)] || [],
     importes: { subtotal: redondear_(p.subtotal), envio: redondear_(p.envio), descuento: redondear_(p.descuento), iva: redondear_(p.iva), propina: redondear_(p.propina), total: redondear_(p.total) },
     tipo_entrega: tipoEntrega_(p), mesa: String(p.mesa || ''), calificacion: numero_(p.calificacion) || '', motivo_anulacion: String(p.estado) === 'Anulado' ? String(p.motivo_anulacion) : '',
@@ -2598,6 +2600,34 @@ function accionPedidoEstado_(data, ctx) {
   bitacora_(ctx.sesion, 'PEDIDOS', 'ESTADO', p.numero + ' → ' + a, ctx.dispositivo);
   return { ok: true, data: { pedido: pedidoSalida_(p) } };
 }
+
+/* >>> 3.1.41 listo para retirar */
+/* Retiro o mesa: el personal avisa que el pedido ya está listo. No es un estado nuevo: solo guarda la hora en «listo»
+   (el pedido sigue «Preparando» hasta que se entrega), así que caja, inventario y reportes no cambian. */
+function accionPedidoListo_(data, ctx) {
+  var desde = String(data.desde || '');
+  var lock = candado_();
+  var p;
+  try {
+    p = buscarPedido_(data.id, ctx);
+    if (desde && String(p.estado) !== desde) throw fallo_('Este pedido cambió a «' + p.estado + '». Toque Actualizar.', 'CAMBIO');
+    if (String(p.estado) !== 'Preparando') throw fallo_('Solo un pedido «Preparando» puede marcarse como listo.');
+    if (tipoEntrega_(p) === 'domicilio') throw fallo_('Este pedido es a domicilio: se despacha con el motorizado.');
+    if (p.listo instanceof Date) return { ok: true, data: { pedido: pedidoSalida_(p) } }; // ya estaba listo: no se repite
+    var solicitudesAbiertas = SpreadsheetApp.getActive().getSheetByName('pedido_cambios')
+      ? cambiosPedido_().filter(function (x) {
+        return String(x.pedido_id) === String(p.id) && ['Pendiente', 'Aprobada para coordinar', 'Cotizada', 'Confirmada cliente', 'Aplicando'].indexOf(String(x.estado)) >= 0;
+      }) : [];
+    if (solicitudesAbiertas.length)
+      throw fallo_('Este pedido tiene ' + solicitudesAbiertas.length + ' solicitud(es) de cambio pendiente(s). Resuélvelas antes de avisar que está listo.', 'CAMBIO_PENDIENTE');
+    exigirPagoVerificado_(p);
+    actualizarCampos_('pedidos', p._fila, p, { listo: new Date() });
+    p = buscarPedido_(data.id, ctx);
+  } finally { lock.releaseLock(); }
+  bitacora_(ctx.sesion, 'PEDIDOS', 'LISTO', p.numero + ' listo para retirar', ctx.dispositivo);
+  return { ok: true, data: { pedido: pedidoSalida_(p) } };
+}
+/* <<< 3.1.41 listo para retirar */
 
 function accionPedidoAsignar_(data, ctx) {
   exigirTurnoAbierto_(data.motorizado_id); // 3.1 (solo si el dueño lo activó)

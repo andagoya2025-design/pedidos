@@ -1832,12 +1832,19 @@
     var pasos = tipo === 'domicilio' ? PASOS_SEG : ['Recibido', 'Preparando', 'Entregado'];
     var i = r.estado === 'Anulado' ? -1 : pasos.indexOf(r.estado);
     var nombreFin = tipo === 'domicilio' ? 'Entregado' : 'Listo';
+    /* >>> 3.1.69 listo para retirar: retiro/mesa tienen 4 pasos; «Listo» se marca cuando el local avisa (sin estado nuevo). */
+    var listoYa = tipo !== 'domicilio' && r.estado === 'Preparando' && !!r.listo;
+    if (tipo !== 'domicilio') { pasos = ['Recibido', 'Preparando', 'Listo', 'Entregado']; nombreFin = 'Entregado'; i = r.estado === 'Anulado' ? -1 : (listoYa ? 2 : pasos.indexOf(r.estado)); }
+    /* <<< 3.1.69 listo para retirar */
     var digital = UI.esDigital(r.forma_pago) && r.estado !== 'Anulado';
     return '<div class="seg-caja"><div class="seg-cabeza"><b>Tu pedido ' + UI.esc(r.numero) + '</b>' + UI.chipEstado(r.estado) +
       '<button class="btn secundario chico ux-actualizar-seg" type="button" data-seg-act aria-label="Actualizar datos del pedido"><span aria-hidden="true" class="ux-actualizar-icono">↻</span> Actualizar</button></div>' +
       (r.estado === 'Anulado' ? '<p class="item-sub">' + UI.esc(r.motivo_anulacion || 'Fue anulado. Escríbenos por WhatsApp si tienes dudas.') + '</p>' :
         '<div class="seg-linea">' + pasos.map(function (n, k) { return '<span class="' + (k <= i ? 'hecho' : '') + (k === i ? ' actual' : '') + '"><i></i>' + UI.esc(k === pasos.length - 1 ? nombreFin : n) + '</span>'; }).join('') + '</div>' +
-        (r.estado !== 'Entregado' ? '<p class="item-sub" style="margin:6px 0 0">' +
+        /* >>> 3.1.69 listo para retirar */
+        (listoYa ? '<div class="pago-estado ok listo-retirar" data-listo-retirar>✅ <span><b>¡Tu pedido está listo!</b> ' + (tipo === 'mesa' ? 'En un momento te lo servimos.' : 'Pasa a retirarlo y muestra tu código QR.') + '</span></div>' : '') +
+        /* <<< 3.1.69 listo para retirar */
+        (r.estado !== 'Entregado' && !listoYa ? '<p class="item-sub" style="margin:6px 0 0">' +
           (r.ventana_fin ? 'Ventana solicitada: <b>' + UI.esc(UI.ventanaHora(r.hora_estimada, r.ventana_fin, Number(cfg().ventana_minutos) || 30)) + ' aprox.</b> Sujeta a confirmación.' :
             r.estado === 'En camino' ? (r.eta_moto ? '<b>Llega en unos ' + r.eta_moto.desde + ' a ' + r.eta_moto.hasta + ' min.</b> Tiempo orientativo; puede variar.' : (r.en_camino ? 'Salió hace ' + UI.minutosDesde(r.en_camino) + ' min. ' + (UI.minutosDesde(r.en_camino) > (Number(cfg().minutos_preparacion) || 20) + 30 ? 'Hay más tráfico de lo normal; seguimos atentos a tu entrega.' : 'Te avisaremos si hay cambios.') : 'Pronto estará en camino.')) :
             'Tiempo aproximado: <b>' + ((Number(r.tiempo_preparacion) || 20) + (Number(r.tiempo_zona) || 0)) + ' a ' + ((Number(r.tiempo_preparacion) || 20) + (Number(r.tiempo_zona) || 0) + 10) + ' min.</b> Puede variar') + '</p>' : '')) +

@@ -5,6 +5,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 function unaVez(src,a,b){assert.equal(src.split(a).length,2,'cambio esperado una sola vez: '+a.slice(0,70));return src.replace(a,()=>b);}
 module.exports.servidor=function(src){
+ src=require('./proteger-listo.cjs').servidor(src);
  const ini='/* >>> 3.1.63 alertas de precio */',fin='/* <<< 3.1.63 alertas de precio */\n\n';
  const i=src.indexOf(ini),j=src.indexOf(fin);
  assert.ok(i>=0&&j>i,'bloque de alertas de precio no encontrado');
