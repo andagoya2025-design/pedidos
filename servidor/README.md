@@ -2,8 +2,9 @@
 
 | Archivo | Clasificación |
 | --- | --- |
-| Codigo.gs | Fuente 30143 (3.1.43) |
-| Codigo_MiPedido_3.1.43.txt | Distribución 30143, idéntica a Codigo.gs. Columnas POR NOMBRE: el dueño puede mover columnas dentro de una pestaña sin cruzar datos; título repetido o borrado detiene la escritura con aviso claro; columnas extra del dueño se respetan. Con el orden normal graba igual que 3.1.42 |
+| Codigo.gs | Fuente candidata 30144 (3.1.44), sin publicar |
+| Codigo_MiPedido_3.1.44.txt | Candidata 30144, idéntica a Codigo.gs: módulo de Favores fase 1 (hoja favores, favores_activo = NO de fábrica, favores_nombre, acciones favorCrear, favorConsultar, favoresListar, favorActualizar). Apagado, se comporta igual que 3.1.43 |
+| Codigo_MiPedido_3.1.43.txt | Vigente 30143. Columnas POR NOMBRE: el dueño puede mover columnas dentro de una pestaña sin cruzar datos; título repetido o borrado detiene la escritura con aviso claro; columnas extra del dueño se respetan. Con el orden normal graba igual que 3.1.42 |
 | Codigo_MiPedido_3.1.42.txt | Anterior 30142 (celular del cajero, señal GPS propia, frenos de consultas públicas); no instalar como versión actual |
 | Codigo_MiPedido_3.1.41.txt | Anterior 30141 (agrega «Listo para retirar» para retiro y mesa: columna nueva `listo` en Pedidos que el servidor crea solo y acción pedidoListo; no hay estado nuevo) |
 | Codigo_MiPedido_3.1.40.txt | Candidata anterior 30140 (cantidad ideal, historial de costo y alertas de precio); no instalar como versión actual |

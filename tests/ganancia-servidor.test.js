@@ -115,7 +115,7 @@ test('ganancia: solo lee (no escribe) y está registrada solo para el dueño; el
  assert.doesNotMatch(codigo,/agregarFilas_|actualizarCampos_|setValue|appendRow|setProperty/);
  assert.match(gs,/gananciaReporte:\s+\{ tipo: 'dueno',\s+fn: accionGananciaReporte_ \}/);
  assert.match(gs,/fila: \[otroId, destino, ins\.nombre, ins\.unidad, cant, numero_\(ins\.minimo\), true/);
- assert.match(gs,/APP_VERSION = '3\.1\.43'/);assert.match(gs,/APP_VERSION_NUM = 30143/);
+ assert.match(gs,/APP_VERSION = '3\.1\.44'/);assert.match(gs,/APP_VERSION_NUM = 30144/);
 });
 test('alertas de precio: solo subidas de los últimos 45 días, con los platos que usan el insumo',()=>{
  const e=entorno(),a=e.pedir({...R,local_id:'TODOS'}).alertas_precio;

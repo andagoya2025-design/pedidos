@@ -18,11 +18,11 @@
  * ============================================================
  */
 
-var APP_VERSION = '3.1.43';
+var APP_VERSION = '3.1.44';
 // Marcador opaco, sin datos de pedidos. Una ejecución de Apps Script tiene su propio estado.
 var syncPendiente_ = false;
 var gpsPendiente_ = false, gpsSolo_ = false; // 3.1.42: los puntos GPS no mueven la señal general de sincronización
-var APP_VERSION_NUM = 30143; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
+var APP_VERSION_NUM = 30144; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
 var SESION_SEGUNDOS = 21600;  // 6 h; se renueva con cada uso
 var ROLES = ['dueno', 'cajero', 'motorizado'];
 
@@ -68,7 +68,11 @@ var HOJAS = {
   cupones: [['id', 't'], ['codigo', 't'], ['tipo', 't'], ['valor', 'n'], ['vence', 'f'], ['usos_max', 'n'], ['usos', 'n'], ['activo', 'b'], ['creado', 'd'], /* 3.1.6 */ ['local_id', 't'], ['un_uso_cliente', 'b'], ['compra_minima', 'm']],
   /* 3.1: hojas nuevas (el instalador y asegurarHojas_ las crean solas) */
   turnos: [['id', 't'], ['motorizado_id', 't'], ['dia_trabajo', 'f'], ['inicio', 'd'], ['fin', 'd'], ['inicio_lat', 'n'], ['inicio_lng', 'n'], ['fin_lat', 'n'], ['fin_lng', 'n']],
-  rastreo: [['id', 't'], ['pedido_id', 't'], ['motorizado_id', 't'], ['fecha', 'd'], ['lat', 'n'], ['lng', 'n'], ['precision', 'n']]
+  rastreo: [['id', 't'], ['pedido_id', 't'], ['motorizado_id', 't'], ['fecha', 'd'], ['lat', 'n'], ['lng', 'n'], ['precision', 'n']],
+  /* 3.1.44 favores (módulo aparte; la hoja la crea asegurarHojas_ sola) */
+  favores: [['id', 't'], ['numero', 't'], ['local_id', 't'], ['creado', 'd'], ['estado', 't'], ['cliente_nombre', 't'], ['cliente_telefono', 't'],
+    ['descripcion', 't'], ['recoger', 't'], ['destino', 't'], ['lat', 'n'], ['lng', 'n'], ['tarifa', 'm'], ['costo_estimado', 'm'],
+    ['motorizado_id', 't'], ['nota_local', 't'], ['actualizado', 'd'], ['actualizado_por', 't'], ['op_id', 't']]
 };
 
 /* Configuración por defecto (todo se cambia desde la pantalla). */
@@ -130,6 +134,7 @@ var CONFIG_DEFECTO = {
   minutos_alerta_pago: '30',   // aviso en el panel si el pago lleva más de N minutos sin verificar
   dias_historial_cliente: '30', // días que el teléfono del cliente guarda su historial de pedidos
   anos_limpieza_clientes: '2', // años sin pedir → se borran solos los datos personales del cliente (0 = nunca)
+  favores_activo: 'NO', favores_nombre: 'Favores', // 3.1.44: servicio de favores apagado de fábrica; nombre visible configurable
   politicas_texto: '',         // «Cómo funciona tu pedido»
   /* 3.1.6 */
   cobertura_km: '', cobertura_modo: 'avisar', permitir_programar: 'NO', ventana_minutos: '30',
@@ -243,7 +248,12 @@ var ACCIONES = {
   /* 3.1.6 */
   cuponValidar:       { tipo: 'publica', fn: accionCuponValidar_ },
   localPausar:        { tipo: 'dueno', fn: accionLocalPausar_ },
-  pedidoRegresar:     { tipo: 'sesion', roles: ['dueno', 'cajero'], fn: accionPedidoRegresar_ }
+  pedidoRegresar:     { tipo: 'sesion', roles: ['dueno', 'cajero'], fn: accionPedidoRegresar_ },
+  /* 3.1.44 favores (fase 1) */
+  favorCrear:         { tipo: 'publica', fn: accionFavorCrear_ },
+  favorConsultar:     { tipo: 'publica', fn: accionFavorConsultar_ },
+  favoresListar:      { tipo: 'sesion', roles: ['dueno', 'cajero'], fn: accionFavoresListar_ },
+  favorActualizar:    { tipo: 'sesion', roles: ['dueno', 'cajero'], fn: accionFavorActualizar_ }
 };
 
 /* ============================================================
@@ -655,6 +665,8 @@ function accionConfigGuardar_(data, ctx) {
     if (k === 'precios_incluyen_iva' && ['SI', 'NO'].indexOf(v) < 0) throw fallo_('Valor no válido.');
     if (k === 'zona_horaria') { try { Utilities.formatDate(new Date(), v, 'HH:mm'); } catch (ez) { throw fallo_('Zona horaria no válida (ej. America/Guayaquil).'); } }
     if (k === 'negocio_nombre' && !v) throw fallo_('El nombre del negocio no puede quedar vacío.');
+    if (k === 'favores_activo' && ['SI', 'NO'].indexOf(v) < 0) throw fallo_('Valor no válido.'); // 3.1.44
+    if (k === 'favores_nombre' && (!v || v.length > 30)) throw fallo_('Nombre del servicio no válido (1 a 30 letras).'); // 3.1.44
     /* 3.0 */
     if ((k === 'horario_apertura' || k === 'horario_cierre') && v && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw fallo_('Hora no válida (ej. 11:00).');
     if (k === 'dias_cerrado' && v && !/^[1-7](,[1-7])*$/.test(v.replace(/\s/g, ''))) throw fallo_('Días cerrados no válidos.');
@@ -4877,3 +4889,122 @@ function limpiarClientesInactivos_() {
   });
   return n;
 }
+
+/* >>> 3.1.44 favores — fase 1: el cliente pide un favor (mandado), el local lo recibe, pone tarifa y asigna motorizado.
+ * Módulo aparte: hoja propia «favores», acciones propias, apagado de fábrica (favores_activo = NO). No toca pedidos,
+ * caja ni inventario. Sin manejo de dinero del motorizado (eso es la fase 2, tras decisión del cliente). */
+var FAVOR_PASOS = { Recibido: ['Aceptado', 'Rechazado'], Aceptado: ['Asignado', 'Cancelado'], Asignado: ['Entregado', 'Cancelado'] };
+function telFavor_(v) { return String(v == null ? '' : v).replace(/\D/g, ''); } // compara solo dígitos (la hoja puede guardar '+593… como texto)
+function favoresActivos_() { return String(leerConfig_().favores_activo || 'NO') === 'SI'; }
+function exigirFavores_() { if (!favoresActivos_()) throw fallo_('Este servicio no está disponible.', 'FAVORES_APAGADO'); }
+function dineroFavor_(v, max, nombre) {
+  if (v === '' || v == null) return '';
+  var n = Number(v);
+  if (!(n >= 0 && n <= max)) throw fallo_(nombre + ' no válido.');
+  return redondear_(n);
+}
+function favorSalida_(f, interno) {
+  var o = { numero: String(f.numero), estado: String(f.estado), creado: iso_(f.creado), descripcion: String(f.descripcion), recoger: String(f.recoger),
+    destino: String(f.destino), tarifa: f.tarifa === '' ? '' : redondear_(f.tarifa), costo_estimado: f.costo_estimado === '' ? '' : redondear_(f.costo_estimado),
+    nota_local: String(f.nota_local || ''), motorizado: '' };
+  if (f.motorizado_id) {
+    var m = leerTabla_('motorizados').filter(function (x) { return String(x.id) === String(f.motorizado_id); })[0];
+    if (m) o.motorizado = String(m.nombre);
+  }
+  if (interno) {
+    o.id = String(f.id); o.local_id = String(f.local_id); o.cliente_nombre = String(f.cliente_nombre); o.cliente_telefono = String(f.cliente_telefono).replace(/^'/, '');
+    o.lat = f.lat; o.lng = f.lng; o.motorizado_id = String(f.motorizado_id || ''); o.actualizado = iso_(f.actualizado);
+  }
+  return o;
+}
+function accionFavorCrear_(data) {
+  exigirFavores_();
+  data = data || {};
+  var cfg = leerConfig_();
+  var tel = normalizarTelefono_(data.telefono, cfg.pais_codigo);
+  if (!tel) throw fallo_('Escriba su celular.');
+  frenoRevisar_('FAV_' + tel, 5, 'Demasiadas solicitudes con este celular. Espere unos minutos o escríbanos por WhatsApp.');
+  var nombre = limpiarTexto_(data.nombre, 80), descripcion = limpiarTexto_(data.descripcion, 300);
+  var recoger = limpiarTexto_(data.recoger, 200), destino = limpiarTexto_(data.destino, 200), opId = String(data.op_id || '');
+  if (!nombre) throw fallo_('Escriba su nombre.');
+  if (descripcion.length < 5) throw fallo_('Cuéntenos qué necesita.');
+  if (!recoger) throw fallo_('Escriba dónde se recoge o se compra.');
+  if (!destino) throw fallo_('Escriba a dónde se lleva.');
+  if (!/^[A-Za-z0-9_-]{8,60}$/.test(opId)) throw fallo_('Solicitud no válida. Actualice la página.');
+  var localId = limpiarTexto_(data.local_id, 40);
+  var lock = candado_();
+  try {
+    var todos = leerTabla_('favores');
+    var previo = todos.filter(function (f) { return String(f.op_id) === opId; })[0];
+    if (previo) {
+      if (telFavor_(previo.cliente_telefono) !== telFavor_(tel)) throw fallo_('Solicitud no válida. Actualice la página.');
+      return { ok: true, data: { favor: favorSalida_(previo, false), repetido: true } };
+    }
+    var activos = leerTabla_('locales').filter(function (l) { return l.activo === true; });
+    var local = localId ? activos.filter(function (l) { return String(l.id) === localId; })[0] : activos[0];
+    if (!local) throw fallo_('Elija un local válido.');
+    var ahora = new Date();
+    var fila = { id: nuevoId_('FAV'), numero: 'FAV-' + ('000' + (todos.length + 1)).slice(-4), local_id: String(local.id), creado: ahora, estado: 'Recibido',
+      cliente_nombre: nombre, cliente_telefono: tel, descripcion: descripcion, recoger: recoger, destino: destino,
+      lat: coord_(data.lat, -90, 90), lng: coord_(data.lng, -180, 180), tarifa: '', costo_estimado: '', motorizado_id: '', nota_local: '',
+      actualizado: ahora, actualizado_por: 'cliente', op_id: opId };
+    agregarFilas_('favores', [HOJAS.favores.map(function (c) { return fila[c[0]]; })]);
+    frenoAnotar_('FAV_' + tel, 600);
+    return { ok: true, data: { favor: favorSalida_(fila, false) } };
+  } finally { lock.releaseLock(); }
+}
+function accionFavorConsultar_(data) {
+  exigirFavores_();
+  data = data || {};
+  var tel = normalizarTelefono_(data.telefono, leerConfig_().pais_codigo), numero = limpiarTexto_(data.numero, 20).toUpperCase();
+  if (!tel || !numero) throw fallo_('Escriba el número del favor y su celular.');
+  frenoRevisar_('FAVQ_' + tel, 10, 'Demasiadas búsquedas con este celular. Espere 10 minutos o escríbanos por WhatsApp.');
+  var f = leerTabla_('favores').filter(function (x) { return String(x.numero) === numero && telFavor_(x.cliente_telefono) === telFavor_(tel); })[0];
+  if (!f) { frenoAnotar_('FAVQ_' + tel, 600); return { ok: true, data: { encontrado: false } }; }
+  return { ok: true, data: { encontrado: true, favor: favorSalida_(f, false) } };
+}
+function accionFavoresListar_(data, ctx) {
+  var cfg = leerConfig_();
+  if (String(cfg.favores_activo || 'NO') !== 'SI') return { ok: true, data: { activo: false, nombre: String(cfg.favores_nombre || 'Favores'), favores: [] } };
+  var local = localDeSesion_(ctx, (data || {}).local_id);
+  var lista = leerTabla_('favores').filter(function (f) { return local === 'TODOS' || String(f.local_id) === local; })
+    .sort(function (a, b) { return (b.creado instanceof Date ? b.creado.getTime() : 0) - (a.creado instanceof Date ? a.creado.getTime() : 0); }).slice(0, 100);
+  return { ok: true, data: { activo: true, nombre: String(cfg.favores_nombre || 'Favores'), favores: lista.map(function (f) { return favorSalida_(f, true); }) } };
+}
+function accionFavorActualizar_(data, ctx) {
+  exigirFavores_();
+  data = data || {};
+  var id = limpiarTexto_(data.id, 60), estado = limpiarTexto_(data.estado, 20);
+  var lock = candado_();
+  try {
+    var f = leerTabla_('favores').filter(function (x) { return String(x.id) === id; })[0];
+    if (!f) throw fallo_('Ese favor ya no existe.');
+    if (!puedeVerLocal_(ctx, f.local_id)) throw fallo_('No tiene permiso para ese local.', 'PERMISO');
+    var cambios = {};
+    if ('tarifa' in data) cambios.tarifa = dineroFavor_(data.tarifa, 1000, 'Tarifa');
+    if ('costo_estimado' in data) cambios.costo_estimado = dineroFavor_(data.costo_estimado, 10000, 'Costo estimado');
+    if ('nota_local' in data) cambios.nota_local = limpiarTexto_(data.nota_local, 200);
+    if (estado && estado !== String(f.estado)) {
+      if ((FAVOR_PASOS[String(f.estado)] || []).indexOf(estado) < 0) throw fallo_('No se puede pasar de ' + f.estado + ' a ' + estado + '.', 'ESTADO');
+      var tarifa = 'tarifa' in cambios ? cambios.tarifa : f.tarifa;
+      if (estado === 'Aceptado' && tarifa === '') throw fallo_('Ponga la tarifa del servicio antes de aceptar.');
+      if (estado === 'Asignado') {
+        var mid = limpiarTexto_(data.motorizado_id, 60);
+        var m = leerTabla_('motorizados').filter(function (x) { return String(x.id) === mid && x.activo === true; })[0];
+        if (!m) throw fallo_('Elija un motorizado activo.');
+        if (String(m.local_id || 'TODOS') !== 'TODOS' && String(m.local_id) !== String(f.local_id)) throw fallo_('Ese motorizado no atiende este local.');
+        cambios.motorizado_id = mid;
+      }
+      cambios.estado = estado;
+    } else if (estado === String(f.estado) && !Object.keys(cambios).length) {
+      return { ok: true, data: { favor: favorSalida_(f, true), repetido: true } };
+    }
+    if (['Entregado', 'Rechazado', 'Cancelado'].indexOf(String(f.estado)) >= 0 && Object.keys(cambios).length) throw fallo_('Ese favor ya está cerrado.', 'ESTADO');
+    cambios.actualizado = new Date(); cambios.actualizado_por = String(ctx.sesion.usuario || '');
+    actualizarCampos_('favores', f._fila, f, cambios);
+    Object.keys(cambios).forEach(function (k) { f[k] = cambios[k]; });
+    bitacora_(ctx.sesion, 'FAVORES', cambios.estado ? 'ESTADO_' + String(cambios.estado).toUpperCase() : 'EDITAR', String(f.numero), ctx.dispositivo);
+    return { ok: true, data: { favor: favorSalida_(f, true) } };
+  } finally { lock.releaseLock(); }
+}
+/* <<< 3.1.44 favores */
