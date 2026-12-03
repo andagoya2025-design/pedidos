@@ -114,11 +114,11 @@ test('el generador es una página aparte, sin indexar, y no entra en el paquete'
 });
 
 /* ===== Mejoras del generador (2/12/2026): revisión de la /exec, sw.js marcado y LEEME claro ===== */
-const MIPEDIDO_NUEVO = { ok: true, version: '3.1.42', version_num: 30142, data: { instalado: false, hojas: ['configuracion', 'locales', 'pedidos', 'motorizados', 'zonas_envio'].map((n) => ({ nombre: n, existe: false })), config: {} } };
+const MIPEDIDO_NUEVO = { ok: true, version: '3.1.43', version_num: 30143, data: { instalado: false, hojas: ['configuracion', 'locales', 'pedidos', 'motorizados', 'zonas_envio'].map((n) => ({ nombre: n, existe: false })), config: {} } };
 const conInstalado = (nombre) => ({ ...MIPEDIDO_NUEVO, data: { ...MIPEDIDO_NUEVO.data, instalado: true, config: { negocio_nombre: nombre } } });
 
 test('revisarServidor: distingue el script correcto, el de otro proyecto, uno viejo y uno ya instalado', () => {
-  const op = { vigente: 30142, minima: 30129 };
+  const op = { vigente: 30143, minima: 30129 };
   assert.equal(P.revisarServidor(MIPEDIDO_NUEVO, op).estado, 'ok');
   const inst = P.revisarServidor(conInstalado('JosephMipedido'), op);
   assert.equal(inst.estado, 'aviso'); assert.equal(inst.instalado, true); assert.equal(inst.negocio, 'JosephMipedido');
@@ -134,7 +134,7 @@ test('revisarServidor: distingue el script correcto, el de otro proyecto, uno vi
 });
 
 test('versionScript lee el número del Codigo.gs vigente', () => {
-  assert.equal(P.versionScript(leer(lista.script)), 30142);
+  assert.equal(P.versionScript(leer(lista.script)), 30143);
   assert.equal(P.versionScript('sin versión'), 0);
 });
 

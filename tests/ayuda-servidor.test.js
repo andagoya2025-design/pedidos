@@ -9,7 +9,8 @@ function entorno(){
  class Fecha extends Date{constructor(...a){super(...(a.length?a:[now]));}static now(){return now;}static [Symbol.hasInstance](x){return x instanceof Date;}}
  const hoja=()=>({getLastRow:()=>filas.length+1,getRange:(f,c,n,k)=>({getValues:()=>Array.from({length:n},(_,i)=>filas[f-2+i].slice(c-1,c-1+k)),createTextFinder:v=>{const fi={matchCase:()=>fi,matchEntireCell:()=>fi,findAll:()=>filas.map((r,i)=>r[c-1]===v?{getRow:()=>i+2}:null).filter(Boolean)};return fi;}})});
  const cfg={ayuda_vigencia_horas:'12'};
- const dep={Date:Fecha,hoja_:hoja,console:{error(){}},
+ const COLS=['fecha','usuario','rol','local_id','modulo','accion','detalle','dispositivo'];
+ const dep={Date:Fecha,hoja_:hoja,console:{error(){}},columnaDe_:(n,c)=>{assert.equal(n,'bitacora');return COLS.indexOf(c)+1;},leerFila_:(n,f)=>{assert.equal(n,'bitacora');const r=filas[f-2],o={_fila:f};COLS.forEach((c,i)=>o[c]=r[i]===undefined?'':r[i]);return o;},
   CacheService:{getScriptCache:()=>({get:k=>cache[k]||null,put:(k,v)=>{cache[k]=v},remove:k=>{delete cache[k]}})},SpreadsheetApp:{flush(){}},
   candado_:()=>{assert.equal(held,false,'candado ya tomado');held=true;return{releaseLock:()=>{held=false}}},
   miMotorizado_:()=>actor,coord_:(v,min,max)=>v===''||v==null||!(Number(v)>=min&&Number(v)<=max)?'':Number(v),fallo_:(m,c)=>Object.assign(Error(m),{codigo:c}),
@@ -93,5 +94,5 @@ test('ayuda: acciones registradas con los roles correctos y avisos del administr
  assert.match(gs,/ayudaAviso:\s+\{ tipo: 'sesion',\s+roles: \['motorizado'\]/);
  assert.match(gs,/ayudaAtender:\s+\{ tipo: 'sesion',\s+roles: \['dueno', 'cajero'\]/);
  assert.match(gs,/ayudas: ayudasParaAdmin_\(local\)/);
- assert.match(gs,/APP_VERSION_NUM = 30142/);assert.match(gs,/ayuda_vigencia_horas: '12'/);
+ assert.match(gs,/APP_VERSION_NUM = 30143/);assert.match(gs,/ayuda_vigencia_horas: '12'/);
 });

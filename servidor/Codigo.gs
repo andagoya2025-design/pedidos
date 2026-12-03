@@ -18,11 +18,11 @@
  * ============================================================
  */
 
-var APP_VERSION = '3.1.42';
+var APP_VERSION = '3.1.43';
 // Marcador opaco, sin datos de pedidos. Una ejecución de Apps Script tiene su propio estado.
 var syncPendiente_ = false;
 var gpsPendiente_ = false, gpsSolo_ = false; // 3.1.42: los puntos GPS no mueven la señal general de sincronización
-var APP_VERSION_NUM = 30142; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
+var APP_VERSION_NUM = 30143; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
 var SESION_SEGUNDOS = 21600;  // 6 h; se renueva con cada uso
 var ROLES = ['dueno', 'cajero', 'motorizado'];
 
@@ -433,6 +433,7 @@ function prepararHoja_(ss, nombre) {
     else if (c[1] === 'n') r.setNumberFormat('0.######');
   });
   // Protección: solo el dueño de la hoja la edita a mano (el script sí escribe).
+  olvidarMapaColumnas_(nombre); // títulos recién escritos: el mapa se vuelve a leer
   return sh;
 }
 
@@ -445,18 +446,80 @@ function hoja_(nombre) {
   return sh;
 }
 
+/* 3.1.43 — Columnas por NOMBRE: se lee la fila de títulos y cada campo se busca por su título.
+ * El dueño puede mover columnas de lugar dentro de una pestaña sin que se crucen los datos.
+ * Reglas de seguridad: un título del sistema repetido detiene la escritura (no se adivina);
+ * un título que falta no se inventa: al leer queda vacío y al grabar un dato en él se avisa con claridad.
+ * Columnas extra que agregue el dueño se respetan y no se tocan. El mapa vive solo durante esta ejecución. */
+var MAPA_COLUMNAS_ = {};
+function olvidarMapaColumnas_(nombre) { if (nombre) delete MAPA_COLUMNAS_[nombre]; else MAPA_COLUMNAS_ = {}; }
+function mapaColumnas_(nombre, shExistente) {
+  if (MAPA_COLUMNAS_[nombre]) return MAPA_COLUMNAS_[nombre];
+  var sh = shExistente || hoja_(nombre);
+  var cols = HOJAS[nombre];
+  var total = sh.getLastColumn();
+  var titulos = total > 0 ? sh.getRange(1, 1, 1, total).getValues()[0] : [];
+  var vistos = Object.create(null);
+  titulos.forEach(function (t, i) {
+    var k = String(t == null ? '' : t).trim();
+    if (!k) return;
+    if (k in vistos) vistos[k] = -1; else vistos[k] = i;
+  });
+  var idx = Object.create(null), faltan = [], ancho = 0;
+  cols.forEach(function (c) {
+    var i = vistos[c[0]];
+    if (i === -1) throw fallo_('La columna "' + c[0] + '" está repetida en la pestaña "' + nombre + '". Deje una sola con ese título.', 'ESQUEMA');
+    if (i === undefined) { faltan.push(c[0]); return; }
+    idx[c[0]] = i;
+    if (i + 1 > ancho) ancho = i + 1;
+  });
+  var ordenNormal = !faltan.length && cols.every(function (c, j) { return idx[c[0]] === j; });
+  MAPA_COLUMNAS_[nombre] = { idx: idx, faltan: faltan, ancho: ancho, normal: ordenNormal };
+  return MAPA_COLUMNAS_[nombre];
+}
+function faltaColumna_(nombre, campo) {
+  return fallo_('Falta la columna "' + campo + '" en la pestaña "' + nombre + '". No borre ni cambie los títulos de las columnas.', 'ESQUEMA');
+}
+/* Convierte filas leídas de la hoja (en su orden real) a objetos {campo: valor}. */
+function filasAObjetos_(nombre, valores, primeraFila) {
+  var cols = HOJAS[nombre], m = mapaColumnas_(nombre);
+  return valores.map(function (fila, i) {
+    var o = { _fila: primeraFila + i };
+    cols.forEach(function (c) { var j = m.idx[c[0]]; o[c[0]] = j === undefined ? '' : fila[j]; });
+    return o;
+  });
+}
+/* Columna (1, 2, 3…) donde está hoy un campo, o error claro si falta. */
+function columnaDe_(nombre, campo) {
+  var j = mapaColumnas_(nombre).idx[campo];
+  if (j === undefined) throw faltaColumna_(nombre, campo);
+  return j + 1;
+}
+/* Lee solo las últimas n filas, por nombre de columna (rápido aunque la hoja crezca). */
+function leerUltimas_(nombre, n) {
+  var sh = hoja_(nombre), ult = sh.getLastRow();
+  if (ult < 2) return [];
+  var m = mapaColumnas_(nombre, sh);
+  if (!m.ancho) return [];
+  var desde = Math.max(2, ult - n + 1);
+  return filasAObjetos_(nombre, sh.getRange(desde, 1, ult - desde + 1, m.ancho).getValues(), desde);
+}
+/* Lee una fila concreta, por nombre de columna. */
+function leerFila_(nombre, fila) {
+  var sh = hoja_(nombre), m = mapaColumnas_(nombre, sh);
+  if (!m.ancho) return filasAObjetos_(nombre, [[]], fila)[0];
+  return filasAObjetos_(nombre, sh.getRange(fila, 1, 1, m.ancho).getValues(), fila)[0];
+}
+
 /* Devuelve [{campo: valor, _fila: n}] usando los nombres de columna. */
 function leerTabla_(nombre) {
   var sh = hoja_(nombre);
   var ultima = sh.getLastRow();
-  var cols = HOJAS[nombre];
   if (ultima < 2) return [];
-  var valores = sh.getRange(2, 1, ultima - 1, cols.length).getValues();
-  return valores.map(function (fila, i) {
-    var o = { _fila: i + 2 };
-    cols.forEach(function (c, j) { o[c[0]] = fila[j]; });
-    return o;
-  });
+  var m = mapaColumnas_(nombre, sh);
+  if (!m.ancho) return [];
+  var valores = sh.getRange(2, 1, ultima - 1, m.ancho).getValues();
+  return filasAObjetos_(nombre, valores, 2);
 }
 
 /* Convierte cada valor a su tipo correcto antes de escribir. */
@@ -482,6 +545,28 @@ function agregarFilas_(nombre, filas) {
   var sh = hoja_(nombre);
   var cols = HOJAS[nombre];
   var datos = filas.map(function (f) { return convertirFila_(nombre, f); });
+  var m = mapaColumnas_(nombre, sh);
+  if (!m.normal) {
+    // Columnas movidas (o con extras del dueño): cada dato va a la columna que lleva su título.
+    datos.forEach(function (f) {
+      cols.forEach(function (c, i) { if (m.idx[c[0]] === undefined && f[i] !== '' && f[i] !== false) throw faltaColumna_(nombre, c[0]); });
+    });
+    var ancho = Math.max(m.ancho, 1);
+    var formatoFila = [];
+    for (var k = 0; k < ancho; k++) formatoFila.push('General');
+    cols.forEach(function (c) { var j = m.idx[c[0]]; if (j !== undefined) formatoFila[j] = formatoDe_(c[1]); });
+    var reordenados = datos.map(function (f) {
+      var fila = [];
+      for (var k2 = 0; k2 < ancho; k2++) fila.push('');
+      cols.forEach(function (c, i) { var j = m.idx[c[0]]; if (j !== undefined) fila[j] = f[i]; });
+      return fila;
+    });
+    var rr = sh.getRange(sh.getLastRow() + 1, 1, reordenados.length, ancho);
+    rr.setNumberFormats(reordenados.map(function () { return formatoFila.slice(); }));
+    marcarRevisionSync_(nombre);
+    rr.setValues(reordenados);
+    return;
+  }
   var formatos = datos.map(function () { return cols.map(function (c) { return formatoDe_(c[1]); }); });
   var r = sh.getRange(sh.getLastRow() + 1, 1, datos.length, cols.length);
   r.setNumberFormats(formatos);  // formato correcto antes de escribir (aunque la fila sea nueva)
@@ -504,12 +589,15 @@ function actualizarCampos_(nombre, filaNum, actual, cambios) {
   var sh = hoja_(nombre);
   var cols = HOJAS[nombre];
   var n = 0;
+  var m = mapaColumnas_(nombre, sh);
   cols.forEach(function (c, i) {
     if (!(c[0] in cambios)) return;
     var nuevo = convertirFila_(nombre, cols.map(function (x, j) { return j === i ? cambios[c[0]] : ''; }))[i];
     if (iguales_(actual[c[0]], nuevo)) return;
+    var j = m.idx[c[0]];
+    if (j === undefined) throw faltaColumna_(nombre, c[0]);
     marcarRevisionSync_(nombre);
-    sh.getRange(filaNum, i + 1).setNumberFormat(formatoDe_(c[1])).setValue(nuevo);
+    sh.getRange(filaNum, j + 1).setNumberFormat(formatoDe_(c[1])).setValue(nuevo);
     n++;
   });
   return n;
@@ -908,11 +996,8 @@ function accionBitacoraListar_(data) {
   var sh = hoja_('bitacora');
   var ultima = sh.getLastRow();
   if (ultima < 2) return { ok: true, data: { registros: [] } };
-  var desde = Math.max(2, ultima - limite + 1);
-  var cols = HOJAS.bitacora;
-  var filas = sh.getRange(desde, 1, ultima - desde + 1, cols.length).getValues();
-  var lista = filas.reverse().map(function (f) {
-    return { fecha: f[0] instanceof Date ? f[0].toISOString() : '', usuario: String(f[1]), rol: String(f[2]), local_id: String(f[3]), modulo: String(f[4]), accion: String(f[5]), detalle: String(f[6]) };
+  var lista = leerUltimas_('bitacora', limite).reverse().map(function (f) {
+    return { fecha: f.fecha instanceof Date ? f.fecha.toISOString() : '', usuario: String(f.usuario), rol: String(f.rol), local_id: String(f.local_id), modulo: String(f.modulo), accion: String(f.accion), detalle: String(f.detalle) };
   });
   return { ok: true, data: { registros: lista } };
 }
@@ -1056,13 +1141,18 @@ function asegurarHojas_() {
       if (!sh) { prepararHoja_(ss, n); return; }
       var cols = HOJAS[n];
       var actuales = sh.getLastColumn();
-      if (actuales >= cols.length) return;
-      if (sh.getMaxColumns() < cols.length) sh.insertColumnsAfter(sh.getMaxColumns(), cols.length - sh.getMaxColumns());
-      var faltan = cols.slice(actuales);
+      // 3.1.43: por NOMBRE. Antes se contaban columnas; si el dueño movió o agregó alguna, faltaría agregar las nuevas.
+      olvidarMapaColumnas_(n);
+      var m = mapaColumnas_(n, sh);
+      if (!m.faltan.length) return;
+      var faltan = cols.filter(function (c) { return m.faltan.indexOf(c[0]) >= 0; });
+      var necesarias = actuales + faltan.length;
+      if (sh.getMaxColumns() < necesarias) sh.insertColumnsAfter(sh.getMaxColumns(), necesarias - sh.getMaxColumns());
       sh.getRange(1, actuales + 1, 1, faltan.length).setValues([faltan.map(function (c) { return c[0]; })])
         .setFontWeight('bold').setBackground('#1F1B16').setFontColor('#FFFFFF');
       var maxFilas = Math.max(sh.getMaxRows() - 1, 1);
       faltan.forEach(function (c, i) { sh.getRange(2, actuales + 1 + i, maxFilas, 1).setNumberFormat(formatoDe_(c[1])); });
+      olvidarMapaColumnas_(n);
     });
     props.setProperty('HOJAS_VERSION', APP_VERSION);
   } finally {
@@ -1504,24 +1594,24 @@ function hojaCambios_() {
   var sh = ss.getSheetByName('pedido_cambios');
   if (!sh) return prepararHoja_(ss, 'pedido_cambios');
   // Migración aditiva: no alterar columnas ni datos existentes, solo añadir campos nuevos.
+  // 3.1.43: por NOMBRE. Las 11 columnas originales deben existir (en cualquier orden); las nuevas se agregan al final.
   var cols = HOJAS.pedido_cambios, anterior = 11;
-  var encabezados = sh.getRange(1, 1, 1, anterior).getValues()[0];
+  olvidarMapaColumnas_('pedido_cambios');
+  var m = mapaColumnas_('pedido_cambios', sh);
   for (var i = 0; i < anterior; i++) {
-    if (String(encabezados[i]) !== cols[i][0]) throw fallo_('La estructura de solicitudes no coincide; revise los encabezados antes de continuar.', 'ESQUEMA');
+    if (m.idx[cols[i][0]] === undefined) throw fallo_('La estructura de solicitudes no coincide; revise los encabezados antes de continuar.', 'ESQUEMA');
   }
-  var disponibles = sh.getLastColumn();
-  if (disponibles < cols.length) {
-    if (sh.getMaxColumns() < cols.length) sh.insertColumnsAfter(sh.getMaxColumns(), cols.length - sh.getMaxColumns());
-    var faltantes = cols.slice(disponibles);
+  if (m.faltan.length) {
+    var disponibles = sh.getLastColumn();
+    var faltantes = cols.filter(function (c) { return m.faltan.indexOf(c[0]) >= 0; });
+    if (sh.getMaxColumns() < disponibles + faltantes.length) sh.insertColumnsAfter(sh.getMaxColumns(), disponibles + faltantes.length - sh.getMaxColumns());
     sh.getRange(1, disponibles + 1, 1, faltantes.length).setValues([faltantes.map(function (c) { return c[0]; })]);
     faltantes.forEach(function (c, j) {
       sh.getRange(2, disponibles + j + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat(formatoDe_(c[1]));
     });
+    olvidarMapaColumnas_('pedido_cambios');
   }
-  var cabeceras = sh.getRange(1, 1, 1, cols.length).getValues()[0];
-  for (var k = 0; k < cols.length; k++) {
-    if (String(cabeceras[k]) !== cols[k][0]) throw fallo_('La hoja de solicitudes contiene columnas incompatibles.', 'ESQUEMA');
-  }
+  if (mapaColumnas_('pedido_cambios', sh).faltan.length) throw fallo_('La hoja de solicitudes contiene columnas incompatibles.', 'ESQUEMA');
   return sh;
 }
 function cambiosPedido_() {
@@ -4064,13 +4154,7 @@ function distanciaM_(a, b) {
 
 /* Solo las últimas filas de rastreo (rápido aunque la hoja crezca). */
 function rastreoReciente_(n) {
-  var sh = hoja_('rastreo'), ult = sh.getLastRow();
-  if (ult < 2) return [];
-  var desde = Math.max(2, ult - n + 1);
-  var cols = HOJAS.rastreo;
-  return sh.getRange(desde, 1, ult - desde + 1, cols.length).getValues().map(function (f) {
-    var o = {}; cols.forEach(function (c, i) { o[c[0]] = f[i]; }); return o;
-  });
+  return leerUltimas_('rastreo', n).map(function (f) { delete f._fila; return f; });
 }
 
 /* ---------- 13.2 Turnos ---------- */
@@ -4113,11 +4197,11 @@ function registrarCorteGps_(p, ctx) {
 function corteGps_(p) {
   var sh = hoja_('bitacora'), n = sh.getLastRow();
   if (n < 2) return null;
-  var coincidencias = sh.getRange(2, 7, n - 1, 1).createTextFinder('GPS_CORTE:' + String(p.id)).matchCase(true).matchEntireCell(true).findAll();
+  var coincidencias = sh.getRange(2, columnaDe_('bitacora', 'detalle'), n - 1, 1).createTextFinder('GPS_CORTE:' + String(p.id)).matchCase(true).matchEntireCell(true).findAll();
   if (!coincidencias.length) return null;
   var fila = coincidencias.reduce(function (mayor, r) { return Math.max(mayor, r.getRow()); }, 2);
-  var v = sh.getRange(fila, 1, 1, 7).getValues()[0];
-  return v[4] === 'GPS' && v[5] === 'CORTE' && v[0] instanceof Date ? v[0] : null;
+  var v = leerFila_('bitacora', fila);
+  return v.modulo === 'GPS' && v.accion === 'CORTE' && v.fecha instanceof Date ? v.fecha : null;
 }
 
 function gpsTramoId_(p, corte) {
@@ -4132,10 +4216,10 @@ function puntoGpsVigente_(r, p, corte, ahora) {
 function buscarMuestraGps_(id) {
   var sh = hoja_('rastreo'), n = sh.getLastRow();
   if (n < 2) return null;
-  var celda = sh.getRange(2, 1, n - 1, 1).createTextFinder(id).matchCase(true).matchEntireCell(true).findNext();
+  var celda = sh.getRange(2, columnaDe_('rastreo', 'id'), n - 1, 1).createTextFinder(id).matchCase(true).matchEntireCell(true).findNext();
   if (!celda) return null;
-  var v = sh.getRange(celda.getRow(), 1, 1, 7).getValues()[0];
-  return { id:v[0], pedido_id:v[1], motorizado_id:v[2], fecha:v[3], lat:v[4], lng:v[5], precision:v[6] };
+  var v = leerFila_('rastreo', celda.getRow());
+  return { id:v.id, pedido_id:v.pedido_id, motorizado_id:v.motorizado_id, fecha:v.fecha, lat:v.lat, lng:v.lng, precision:v.precision };
 }
 
 function accionRastreoPunto_(data, ctx) {
@@ -4218,9 +4302,10 @@ var AYUDA_CACHE = 'AYUDA_ACTIVAS';
 function ayudasLeer_() {
   var sh = hoja_('bitacora'), n = sh.getLastRow(), avisos = [], cerradas = Object.create(null);
   if (n < 2) return { avisos: avisos, cerradas: cerradas };
-  var celdas = sh.getRange(2, 5, n - 1, 1).createTextFinder('AYUDA').matchCase(true).matchEntireCell(true).findAll();
+  var celdas = sh.getRange(2, columnaDe_('bitacora', 'modulo'), n - 1, 1).createTextFinder('AYUDA').matchCase(true).matchEntireCell(true).findAll();
   celdas.forEach(function (c) {
-    var v = sh.getRange(c.getRow(), 1, 1, 7).getValues()[0], accion = String(v[5]), detalle = String(v[6]), i = detalle.indexOf('|'), id = i < 0 ? detalle : detalle.slice(0, i);
+    var f = leerFila_('bitacora', c.getRow()), v = [f.fecha, f.usuario, f.rol, f.local_id, f.modulo, f.accion, f.detalle];
+    var accion = String(v[5]), detalle = String(v[6]), i = detalle.indexOf('|'), id = i < 0 ? detalle : detalle.slice(0, i);
     if (v[4] !== 'AYUDA' || !id) return;
     if (accion === 'AVISO') {
       var d; try { d = JSON.parse(detalle.slice(i + 1)); } catch (e) { return; }

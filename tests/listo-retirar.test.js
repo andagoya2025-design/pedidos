@@ -7,7 +7,7 @@ const fn = (src, nombre) => { const i = src.indexOf('function ' + nombre + '(');
 test('servidor: columna listo, acción para dueño y cajero (versión actual en listo-retirar)', () => {
   assert.match(gs, /\['listo', 'd'\]/);
   assert.match(gs, /pedidoListo:\s+\{ tipo: 'sesion',\s+roles: \['dueno', 'cajero'\], fn: accionPedidoListo_ \}/);
-  assert.match(gs, /APP_VERSION = '3\.1\.4[12]'/); assert.match(gs, /APP_VERSION_NUM = 3014[12]/);
+  assert.match(gs, /APP_VERSION = '3\.1\.4[123]'/); assert.match(gs, /APP_VERSION_NUM = 3014[123]/);
   assert.equal(require('./proteger-gps-limites.cjs').servidor(gs), fs.readFileSync('servidor/Codigo_MiPedido_3.1.41.txt', 'utf8'));
 });
 test('servidor: solo Preparando, solo retiro/mesa, respeta cambios pendientes y pago, no repite, deja bitácora', () => {
