@@ -38,6 +38,7 @@ async function cliente(browser,device,label){
  // Consultar: llena solo con lo guardado y muestra estado sin inyectar HTML
  await page.evaluate(()=>{respuestas.favorConsultar={encontrado:true,favor:{numero:'FAV-0007',estado:'Asignado',descripcion:'<b onclick=1>x</b>',tarifa:2.5,costo_estimado:'',motorizado:'Pedro',nota_local:''}};});
  await page.locator('#fav-ver').click();// en esta página de prueba el navegador no permite memoria local: se escribe a mano (en el sitio real se rellena solo)
+ await page.waitForFunction(()=>document.activeElement&&document.activeElement.id==='fv-num'); // 3.1.73: la ventana pone el foco a los 30 ms; se espera para no escribir en otro campo
  await page.fill('#fv-num','FAV-0007');await page.fill('#fv-tel2','0991234567');
  await page.getByRole('button',{name:'Ver',exact:true}).click();await page.getByText('Te lo lleva').waitFor();
  assert.equal(await page.locator('.ventana b[onclick]').count(),0,label+': el texto no se convierte en HTML');

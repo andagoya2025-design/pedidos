@@ -29,7 +29,7 @@ async function local(browser,device,label){
  assert.deepEqual(await page.evaluate(()=>spoken),[],label+': sin favores no suena nada');
  // Favor nuevo: voz con el primer nombre, una sola vez aunque el vigía consulte de nuevo
  await page.evaluate(()=>{respuestas.pedidosNuevos={ultimo:0,pedidos:[],solicitudes:[],ayudas:[],favores:[{id:'F1',numero:'FAV-0001',nombre_aviso:'Ana'}]};return DATOS.pedir('pedidosNuevos',{local_id:'L1'});});
- await page.waitForFunction(()=>spoken.length===1);assert.equal(await page.evaluate(()=>spoken[0]),'Nuevo favor de Ana.');
+ await page.waitForFunction(()=>spoken.length===1);assert.equal(await page.evaluate(()=>spoken[0]),'Mandados: nuevo pedido de Ana.','3.1.73: con el nombre del servicio');
  await page.evaluate(()=>DATOS.pedir('pedidosNuevos',{local_id:'L1'}));await page.waitForTimeout(400);
  assert.equal(await page.evaluate(()=>spoken.length),1,label+': no repite el mismo favor');
  assert.equal(await page.locator('#mip-avisos-num').innerText(),'1');
@@ -39,7 +39,7 @@ async function local(browser,device,label){
  // Timbre + voz con pedido y favor juntos: una sola frase sin errores
  await page.evaluate(()=>{MIP_AVISOS.configurar('ambos',80);MIP_AVISOS.registrar('pedido',[{id:'P9',numero:'PED-0009',nombre_aviso:'Luis'}]);respuestas.pedidosNuevos.favores=[{id:'F3',numero:'FAV-0003',nombre_aviso:'Rosa'}];return DATOS.pedir('pedidosNuevos',{local_id:'L1'});});
  await page.waitForFunction(()=>spoken.length===2,null,{timeout:4000});
- assert.equal(await page.evaluate(()=>spoken[1]),'Nuevo pedido de Luis. Nuevo favor de Rosa.');
+ assert.equal(await page.evaluate(()=>spoken[1]),'Nuevo pedido de Luis. Mandados: nuevo pedido de Rosa.');
  // La campana abre Favores
  await page.locator('#mip-avisos').click();await page.locator('[data-aviso="favor:F1"]').click();assert.equal(await page.evaluate(()=>dest),'favores');
  // Panel: botones de mapa (punto o texto), «En camino» y foto de factura
@@ -121,7 +121,8 @@ await page.getByRole('button',{name:'Entendido'}).dispatchEvent('click');await e
  await esperar(()=>!!document.getElementById('fav-estado'));assert.match(await page.locator('#fav-estado').innerText(),/FAV-0007/);
  await page.evaluate(()=>{respuestas.favorConsultar={encontrado:true,favor:{numero:'FAV-0007',estado:'En camino',descripcion:'x',tarifa:2.5,costo_estimado:'',motorizado:'Pedro <i>',motorizado_placa:'ABC-123',nota_local:''}};});
  await page.clock.runFor(26000);await esperar(()=>spoken.length===1);
- assert.equal(await page.evaluate(()=>spoken[0]),'Tu favor va en camino.');
+ assert.equal(await page.evaluate(()=>spoken[0]),'Tu pedido de mandados va en camino.');
+ assert.match(await page.locator('#fav-estado').innerText(),/Cómo va tu pedido de mandados/);
  assert.match(await page.locator('#fav-estado').innerText(),/Pedro <i> \(ABC-123\)/);assert.equal(await page.locator('#fav-estado i').count(),0,label+': nombre como texto');
  // Entregado: deja de consultar y se puede ocultar
  await page.evaluate(()=>{respuestas.favorConsultar.favor.estado='Entregado';});

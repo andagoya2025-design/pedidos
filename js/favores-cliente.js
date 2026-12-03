@@ -151,8 +151,12 @@
   /* ===== 3.1.72: «Cómo va tu favor» — se actualiza solo cada 25 s mientras la página está abierta y el favor sigue abierto.
      Avisa con timbre/voz según las preferencias de avisos del cliente (silencio = nada). ===== */
   var PASOS = ['Recibido', 'Aceptado', 'Asignado', 'En camino', 'Entregado'], CERRADOS = ['Entregado', 'Rechazado', 'Cancelado'];
-  var TEXTOS = { Aceptado: 'Tu favor fue aceptado.', Asignado: 'Ya asignamos un motorizado a tu favor.', 'En camino': 'Tu favor va en camino.',
-    Entregado: 'Tu favor fue entregado. Gracias.', Rechazado: 'Tu favor no pudo ser aceptado. Revisa los detalles.', Cancelado: 'Tu favor fue cancelado. Revisa los detalles.' };
+  /* 3.1.73: las frases usan el nombre que el negocio le dio al servicio (p. ej. «Tu pedido de mandados va en camino»). */
+  function tuPedido() { return 'Tu pedido de ' + String(nombre || 'Favores').toLowerCase(); }
+  function texto(estado) {
+    var t = { Aceptado: ' fue aceptado.', Asignado: ' ya tiene motorizado.', 'En camino': ' va en camino.', Entregado: ' fue entregado. Gracias.', Rechazado: ' no pudo ser aceptado. Revisa los detalles.', Cancelado: ' fue cancelado. Revisa los detalles.' }[estado];
+    return t ? tuPedido() + t : '';
+  }
   var seguimiento = null, reloj = null, consultando = false;
   function guardado() { try { var g = JSON.parse(localStorage.getItem('mip-favor') || '{}') || {}; return g.numero && g.telefono ? g : null; } catch (e) { return null; } }
   async function seguir(avisar) {
@@ -166,7 +170,7 @@
       var antes = seguimiento.estado, f = r.favor;
       seguimiento.favor = f; seguimiento.estado = f.estado;
       pintarEstado();
-      if (avisar && antes && antes !== f.estado && TEXTOS[f.estado]) avisoCliente(TEXTOS[f.estado]);
+      if (avisar && antes && antes !== f.estado && texto(f.estado)) avisoCliente(texto(f.estado));
     } catch (e) { /* sin señal: se reintenta en el próximo ciclo */ }
     finally { consultando = false; programar(); }
   }
@@ -195,9 +199,9 @@
     if (!c) { c = document.createElement('div'); c.id = 'fav-estado'; c.className = 'tarjeta'; c.style.cssText = 'max-width:520px;margin:4px auto 12px;text-align:left'; entrada.parentNode.insertBefore(c, entrada.nextSibling); }
     var f = seguimiento.favor || { numero: seguimiento.numero, estado: seguimiento.estado || 'Recibido', tarifa: '', motorizado: '' };
     var cerrado = CERRADOS.indexOf(f.estado) >= 0, malo = f.estado === 'Rechazado' || f.estado === 'Cancelado', i = PASOS.indexOf(f.estado);
-    c.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>Cómo va tu ' + UI.esc(nombre.toLowerCase()) + ' · ' + UI.esc(f.numero) + '</b>' +
+    c.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>Cómo va ' + UI.esc(tuPedido().replace(/^Tu/, 'tu')) + ' · ' + UI.esc(f.numero) + '</b>' +
       (cerrado ? '<button type="button" class="btn secundario chico" id="fav-ocultar">Ocultar</button>' : '') + '</div>' +
-      (malo ? '<p style="margin:10px 0">⛔ ' + UI.esc(TEXTOS[f.estado]) + '</p>' :
+      (malo ? '<p style="margin:10px 0">⛔ ' + UI.esc(texto(f.estado)) + '</p>' :
         '<ol style="list-style:none;padding:0;margin:10px 0">' + PASOS.map(function (p, k) {
           var hecho = k <= i, extra = p === 'Aceptado' && f.tarifa !== '' && f.tarifa != null ? ' · ' + UI.dinero(f.tarifa) : p === 'Asignado' && f.motorizado ? ' · ' + UI.esc(f.motorizado) + (f.motorizado_placa ? ' (' + UI.esc(f.motorizado_placa) + ')' : '') : '';
           return '<li style="display:flex;gap:10px;align-items:center;margin:6px 0;' + (hecho ? '' : 'opacity:.45') + '"><span aria-hidden="true">' + (hecho ? '🟢' : '⚪') + '</span><span' + (k === i ? ' style="font-weight:700"' : '') + '>' + UI.esc(p) + extra + '</span></li>';

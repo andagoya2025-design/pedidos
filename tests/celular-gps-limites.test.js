@@ -10,7 +10,7 @@ test('versiones y paquete: script 3.1.45 idéntico a su TXT y, sin favores ni co
   assert.match(gs, /APP_VERSION = '3\.1\.45'/); assert.match(gs, /APP_VERSION_NUM = 30145/);
   assert.equal(gs, fs.readFileSync('servidor/Codigo_MiPedido_3.1.45.txt', 'utf8'));
   assert.equal(require('./proteger-columnas-nombre.cjs').servidor(gs), fs.readFileSync('servidor/Codigo_MiPedido_3.1.42.txt', 'utf8'));
-  assert.match(fs.readFileSync('js/config.js', 'utf8'), /versionPantalla: '3\.1\.72'/);
+  assert.match(fs.readFileSync('js/config.js', 'utf8'), /versionPantalla: '3\.1\.73'/);
 });
 test('celular del usuario: columna, lista, guardado opcional que conserva el valor si no se envía', () => {
   assert.match(gs, /\['ultimo_acceso', 'd'\],\s*\n\s*\/\* 3\.1\.42 \*\/ \['celular', 't'\]\],/);

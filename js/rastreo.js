@@ -386,20 +386,20 @@
   function pasosAjustes() {
     var ua = String((global.navigator && global.navigator.userAgent) || '');
     if (/iPhone|iPad|iPod/.test(ua)) {
-      return '<ol><li>Abre <b>Ajustes</b> del iPhone.</li><li>Entra a <b>Privacidad y seguridad</b> → <b>Localización</b>.</li><li>Toca <b>Safari</b> (o <b>MiPedido</b>) y elige <b>Mientras se usa la app</b>.</li><li>Activa <b>Ubicación precisa</b> y vuelve aquí.</li></ol>';
+      return '<ol><li>Abre <b>Ajustes</b> del iPhone.</li><li>Entra a <b>Privacidad y seguridad</b> → <b>Localización</b>.</li><li>Toca <b>Safari</b> (o la app instalada) y elige <b>Mientras se usa la app</b>.</li><li>Activa <b>Ubicación precisa</b> y vuelve aquí.</li></ol>';
     }
-    return '<ol><li>Abre <b>Ajustes</b> del teléfono.</li><li>Entra a <b>Aplicaciones</b> → <b>Chrome</b> (o <b>MiPedido</b>) → <b>Permisos</b>.</li><li>Toca <b>Ubicación</b> y elige <b>Permitir</b> (con ubicación exacta).</li><li>Vuelve aquí y toca otra vez «Activar mi ubicación».</li></ol>';
+    return '<ol><li>Abre <b>Ajustes</b> del teléfono.</li><li>Entra a <b>Aplicaciones</b> → <b>Chrome</b> (o la app instalada) → <b>Permisos</b>.</li><li>Toca <b>Ubicación</b> y elige <b>Permitir</b> (con ubicación exacta).</li><li>Vuelve aquí y toca otra vez «Activar mi ubicación».</li></ol>';
   }
 
   function mostrarUbicacion(resultado, precision) {
     var UI = global.UI;
     if (!UI || typeof UI.ventana !== 'function') return Promise.resolve();
-    var limite = '<p>Recuerda: tu ubicación se envía <b>solo mientras MiPedido está abierta</b> y con la pantalla encendida.</p>';
+    var limite = '<p>Recuerda: tu ubicación se envía <b>solo mientras la app está abierta</b> y con la pantalla encendida.</p>';
     var op = {
       ok: { icono: '✅', titulo: 'Tu ubicación funciona', html: '<p>Precisión aproximada: <b>' + Math.round(precision || 0) + ' m</b>.</p>' + ((precision || 0) > 100 ? '<p>La precisión es baja. Activa la ubicación exacta (alta precisión) del teléfono y sal a un lugar abierto.</p>' : '') + limite },
-      permiso: { icono: '🚫', titulo: 'La ubicación está bloqueada', html: '<p>El teléfono no deja que MiPedido use tu ubicación. Actívala así:</p>' + pasosAjustes() },
+      permiso: { icono: '🚫', titulo: 'La ubicación está bloqueada', html: '<p>El teléfono no deja que la app use tu ubicación. Actívala así:</p>' + pasosAjustes() },
       senal: { icono: '📡', titulo: 'No encontramos señal GPS', html: '<p>Activa la <b>ubicación</b> del teléfono, sal a un lugar abierto y vuelve a intentarlo.</p>' + limite },
-      soporte: { icono: '📵', titulo: 'Este navegador no permite la ubicación', html: '<p>Abre MiPedido en <b>Chrome</b> (Android) o en <b>Safari</b> (iPhone).</p>' }
+      soporte: { icono: '📵', titulo: 'Este navegador no permite la ubicación', html: '<p>Abre esta app en <b>Chrome</b> (Android) o en <b>Safari</b> (iPhone).</p>' }
     }[resultado];
     op.botones = [{ texto: 'Entendido', valor: true }];
     return UI.ventana(op);

@@ -83,7 +83,7 @@ async function inventario(engine,device,label,locales){
 (async()=>{
   const lista=[[webkit,devices['iPhone SE'],'iphone-se'],[webkit,devices['iPhone 13'],'iphone-13'],[chromium,{viewport:{width:360,height:740},isMobile:true,hasTouch:true},'android'],[chromium,{viewport:{width:1366,height:768}},'escritorio']];
   for(const [e,d,l] of lista){
-    await ubicacion(e,d,l,'ok',/Tu ubicación funciona/,/Precisión aproximada: 10 m[\s\S]*solo mientras MiPedido está abierta/);
+    await ubicacion(e,d,l,'ok',/Tu ubicación funciona/,/Precisión aproximada: 10 m[\s\S]*solo mientras la app está abierta/);
     await ubicacion(e,d,l,'permiso',/La ubicación está bloqueada/,/Ajustes[\s\S]*(Safari|Chrome)/);
     await ubicacion(e,d,l,'senal',/No encontramos señal GPS/);
     await ubicacion(e,d,l,'soporte',/no permite la ubicación/);

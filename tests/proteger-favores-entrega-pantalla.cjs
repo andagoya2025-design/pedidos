@@ -104,6 +104,7 @@ const BLOQUES={
 };
 module.exports.BLOQUES=BLOQUES;
 module.exports.revertir=function(archivo,contenido){
+ contenido=require('./proteger-nombre-negocio-pantalla.cjs').revertir(archivo,contenido); // 3.1.73: primero los textos del nombre
  if(!BLOQUES[archivo])return contenido;
  let t=Buffer.isBuffer(contenido)?contenido.toString('utf8'):contenido;
  for(const [nuevo,viejo] of BLOQUES[archivo]){assert.equal(t.split(nuevo).length-1,1,archivo+': bloque 3.1.72 esperado una sola vez');t=t.replace(nuevo,()=>viejo);}

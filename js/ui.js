@@ -67,6 +67,7 @@
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta && pub.color_primario) meta.setAttribute('content', pub.color_primario);
     if (pub.negocio_nombre) document.title = pub.negocio_nombre;
+    UI.nombreNegocio = String(pub.negocio_nombre || '').trim().slice(0, 60); // 3.1.73: para la voz de prueba (sin nombre fijo del producto)
     if (pub.moneda) UI.moneda = pub.moneda;
     UI.$$('[data-marca-nombre]').forEach(function (el) { el.textContent = pub.negocio_nombre || ''; });
     UI.$$('[data-marca-logo]').forEach(function (el) {

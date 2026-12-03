@@ -24,7 +24,7 @@
   function valido(){return APP.sesion===s&&scope()===k&&gen===generacion&&modo()!=='silencio';}
   function despues(ms,fn){var t=g.setTimeout(function(){timers=timers.filter(function(x){return x!==t;});if(valido())fn();},ms);timers.push(t);}
   function pitido(){if(valido())UI.sonar();}
-  if(prueba){if(m==='sonido'||!g.MIP_VOZ){pitido();return;}g.MIP_VOZ.hablar('Prueba de voz de MiPedido.',{volumen:volumen()/100,valido:valido,fallo:pitido,fin:function(){if(m==='ambos')pitido();}});return;}
+  if(prueba){if(m==='sonido'||!g.MIP_VOZ){pitido();return;}g.MIP_VOZ.hablar('Prueba de voz'+(UI.nombreNegocio?' de '+UI.nombreNegocio:'')+'.',{volumen:volumen()/100,valido:valido,fallo:pitido,fin:function(){if(m==='ambos')pitido();}});return;}
   items=items||[];var grupos=Object.create(null);items.forEach(function(x){var t=clasificar(tipo,x);(grupos[t]||(grupos[t]=[])).push(x);});
   function vigentes(gs){var r=Object.create(null);Object.keys(gs).forEach(function(t){var xs=gs[t].filter(function(x){return !revocados[x.key];});if(xs.length)r[t]=xs;});return r;}
   function hay(gs){return valido()&&Object.keys(vigentes(gs)).length>0;}
@@ -158,11 +158,13 @@
  document.addEventListener('click',function(e){var b=e.target&&e.target.closest?e.target.closest('[data-ayuda]'):null;if(b)atenderAyuda(b.getAttribute('data-ayuda'),b);});
  /* 3.1.33 AYUDA FIN */
  /* 3.1.72 FAVORES INICIO — avisos del servicio de favores (mandados): mismo modo, volumen, deduplicación y campana. */
- tipos.favor={titulo:'Nuevo favor',voz:'Atención, nuevo favor recibido.',roles:['dueno','cajero'],vista:'favores'};
- tipos.favorMoto={titulo:'Favor asignado',voz:'Atención, te asignaron un favor.',roles:['motorizado'],vista:'entregas'};
- tipos.favorRetiro={titulo:'Favor actualizado',voz:'Atención, un favor ya no está en tus asignaciones.',roles:['motorizado'],vista:'entregas'};
- var etiquetasFavor={favor:['nuevo favor','nuevos favores'],favorMoto:['favor asignado','favores asignados'],favorRetiro:['favor retirado','favores retirados']};
- fraseAvisos=(function(base){return function(tipo,items){if(!etiquetasFavor[tipo])return base(tipo,items);var n=items.map(function(x){return x.nombre;}).filter(Boolean);if(items.length===1)return tipo==='favor'&&n[0]?'Nuevo favor de '+n[0]+'.':tipo==='favorMoto'&&n[0]?'Te asignaron un favor de '+n[0]+'.':tipos[tipo].voz;return 'Atención, '+items.length+' '+etiquetasFavor[tipo][1]+'.';};})(fraseAvisos);
+ /* 3.1.73: las frases usan el nombre que el negocio le dio al servicio (Favores, Mandados…), nunca uno fijo. */
+ function servicio(){var a=g.APP,n=a&&a.publico&&String(a.publico.favores_nombre||'').trim();return n?n.slice(0,40):'Favores';}
+ tipos.favor={get titulo(){return servicio()+': nuevo pedido';},get voz(){return servicio()+': nuevo pedido.';},roles:['dueno','cajero'],vista:'favores'};
+ tipos.favorMoto={get titulo(){return servicio()+': pedido asignado';},get voz(){return servicio()+': tienes un pedido asignado.';},roles:['motorizado'],vista:'entregas'};
+ tipos.favorRetiro={get titulo(){return servicio()+': pedido retirado';},get voz(){return servicio()+': un pedido ya no está en tus asignaciones.';},roles:['motorizado'],vista:'entregas'};
+ var etiquetasFavor={favor:['nuevo pedido',' pedidos nuevos'],favorMoto:['pedido asignado',' pedidos asignados'],favorRetiro:['pedido retirado',' pedidos ya no están en tus asignaciones']};
+ fraseAvisos=(function(base){return function(tipo,items){if(!etiquetasFavor[tipo])return base(tipo,items);var n=items.map(function(x){return x.nombre;}).filter(Boolean);if(items.length===1)return tipo==='favor'&&n[0]?servicio()+': nuevo pedido de '+n[0]+'.':tipo==='favorMoto'&&n[0]?servicio()+': tienes un pedido de '+n[0]+'.':tipos[tipo].voz;return servicio()+': '+items.length+etiquetasFavor[tipo][1]+'.';};})(fraseAvisos);
  fraseLote=(function(base){return function(grupos){var otros=Object.create(null),fav=[];Object.keys(grupos).forEach(function(k){if(etiquetasFavor[k])fav.push(k);else otros[k]=grupos[k];});if(!fav.length)return base(grupos);var partes=fav.map(function(k){return fraseAvisos(k,grupos[k]);});if(Object.keys(otros).length)partes.unshift(base(otros));return partes.join(' ');};})(fraseLote);
  /* 3.1.72 FAVORES FIN */
  g.MIP_AVISOS={ayudas:ayudas,prepararIngreso:prepararIngreso,reconciliarPendientes:reconciliarPendientes,capturarSalida:capturarSalida,eliminar:eliminar,registrar:registrar,entregas:entregas,pendientesAtrasados:pendientesAtrasados,sync:sync,reset:reset,ajustes:ajustes,modo:modo,configurar:configurar,estado:function(){sync();return lista.map(function(x){return Object.assign({},x);});}};

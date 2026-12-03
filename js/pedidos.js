@@ -145,7 +145,7 @@
   }
   function botonAvisoPropuesta(p,q) {
     var url=enlaceAvisoPropuesta(p,q);
-    return url?'<a class="btn secundario bloque" href="'+UI.esc(url)+'" target="_blank" rel="noopener noreferrer">Avisar al cliente por WhatsApp</a><small class="ayuda">Abre el mensaje preparado; pulsa Enviar en WhatsApp. La decisión se registra en MiPedido.</small>':'';
+    return url?'<a class="btn secundario bloque" href="'+UI.esc(url)+'" target="_blank" rel="noopener noreferrer">Avisar al cliente por WhatsApp</a><small class="ayuda">Abre el mensaje preparado; pulsa Enviar en WhatsApp. La decisión se registra en el sistema.</small>':'';
   }
   function vistaCotizacionDefinitiva(x){var q=x.cotizacion;return '<section class="ux-detalle-pedido">'+UI.compararTotalesCambio(q)+(q.mensaje?'<div class="ux-mensaje-propuesta"><b>Mensaje enviado al cliente</b>'+UI.esc(q.mensaje)+'</div>':'')+UI.compararDetalleCambio(q)+'</section>';}
   function vistaSolicitudAdmin(x,pedido,platos) {
