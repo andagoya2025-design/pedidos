@@ -21,6 +21,10 @@ const BLOQUES=[
 "  anos_limpieza_clientes: '2', // años sin pedir → se borran solos los datos personales del cliente (0 = nunca)\n  politicas_texto: '',         // «Cómo funciona tu pedido»"
 ],
 [
+"  /* 3.1.5 */ 'iva_porcentaje', 'cuentas_bancarias', 'verificar_antes_preparar', 'dias_historial_cliente', 'politicas_texto',\n  /* 3.1.6 */ 'cobertura_km', 'cobertura_modo', 'permitir_programar', 'ventana_minutos', 'velocidad_moto_kmh', 'minutos_alerta_pedido', 'minutos_preparacion', 'recibir_cerrado',\n  /* 3.1.44 */ 'favores_activo', 'favores_nombre'];\n",
+"  /* 3.1.5 */ 'iva_porcentaje', 'cuentas_bancarias', 'verificar_antes_preparar', 'dias_historial_cliente', 'politicas_texto',\n  /* 3.1.6 */ 'cobertura_km', 'cobertura_modo', 'permitir_programar', 'ventana_minutos', 'velocidad_moto_kmh', 'minutos_alerta_pedido', 'minutos_preparacion', 'recibir_cerrado'];\n"
+],
+[
 "  localPausar:        { tipo: 'dueno', fn: accionLocalPausar_ },\n  pedidoRegresar:     { tipo: 'sesion', roles: ['dueno', 'cajero'], fn: accionPedidoRegresar_ },\n  /* 3.1.44 favores (fase 1) */\n  favorCrear:         { tipo: 'publica', fn: accionFavorCrear_ },\n  favorConsultar:     { tipo: 'publica', fn: accionFavorConsultar_ },\n  favoresListar:      { tipo: 'sesion', roles: ['dueno', 'cajero'], fn: accionFavoresListar_ },\n  favorActualizar:    { tipo: 'sesion', roles: ['dueno', 'cajero'], fn: accionFavorActualizar_ }\n};",
 "  localPausar:        { tipo: 'dueno', fn: accionLocalPausar_ },\n  pedidoRegresar:     { tipo: 'sesion', roles: ['dueno', 'cajero'], fn: accionPedidoRegresar_ }\n};"
 ],

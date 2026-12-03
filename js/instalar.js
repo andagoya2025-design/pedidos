@@ -36,7 +36,7 @@
       estado = await DATOS.estado();
       pasos[1] = fila('Servidor responde', 'ok');
     } catch (err) {
-      pasos[1] = fila('Servidor responde', 'mal', err.message + ' Revise que el script esté publicado como Aplicación web con acceso «Cualquier persona».');
+      pasos[1] = fila('Servidor responde', 'mal', err.message + ' Revise que el script esté publicado como Aplicación web con acceso «Cualquiera».');
       return pintar();
     }
     pasos.push(DATOS.scriptViejo()

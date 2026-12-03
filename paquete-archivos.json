@@ -32,6 +32,8 @@
     "js/config.js",
     "js/configuracion.js",
     "js/datos.js",
+    "js/favores-cliente.js",
+    "js/favores.js",
     "js/informe_motorizados.js",
     "js/instalar.js",
     "js/inventario.js",

@@ -8,7 +8,7 @@
  * - Nunca guarda datos del negocio: los pedidos van siempre al servidor.
  * ============================================================
  */
-var VERSION = 'app-3.1.85-celular-gps-limites';
+var VERSION = 'app-3.1.86-favores';
 var FOTOS = 'fotos-1';      // 3.1: fotos de platos (sobrevive a las actualizaciones)
 var MAX_FOTOS = 150;
 
@@ -58,6 +58,8 @@ var ARCHIVOS = [
   'js/rastreo.js',
   'js/monitoreo.js',
   'js/informe_motorizados.js',
+  'js/favores.js',
+  'js/favores-cliente.js',
   'privacidad.html',
   'politicas.html',
   'img/platos/pollo.svg',
