@@ -106,7 +106,7 @@ test('fuera de las líneas de Favores, todo el sitio es idéntico a la pantalla 
  const lista=JSON.parse(fs.readFileSync('paquete-archivos.json','utf8')).archivos;
  assert.deepEqual(lista.filter(f=>!(f in ANTES)).sort(),NUEVOS.slice().sort(),'solo se agregan los dos archivos de Favores');
  for(const f of Object.keys(ANTES)){
-  let t=fs.readFileSync(f); // en bytes: también imágenes e íconos
+  let t=require('./proteger-favores-entrega-pantalla.cjs').revertir(f,fs.readFileSync(f)); // en bytes; 3.1.72: primero se revierte la entrega 1 y 2
   if(TOCADOS[f]){t=t.toString('utf8');for(const [nuevo,viejo] of TOCADOS[f]){assert.equal(t.split(nuevo).length-1,1,f+': línea de Favores esperada una sola vez');t=t.replace(nuevo,()=>viejo);}t=Buffer.from(t,'utf8');}
   assert.equal(createHash('sha256').update(t).digest('hex'),ANTES[f],f+' cambió fuera de lo autorizado');
  }

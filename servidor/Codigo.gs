@@ -18,11 +18,11 @@
  * ============================================================
  */
 
-var APP_VERSION = '3.1.44';
+var APP_VERSION = '3.1.45';
 // Marcador opaco, sin datos de pedidos. Una ejecución de Apps Script tiene su propio estado.
 var syncPendiente_ = false;
 var gpsPendiente_ = false, gpsSolo_ = false; // 3.1.42: los puntos GPS no mueven la señal general de sincronización
-var APP_VERSION_NUM = 30144; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
+var APP_VERSION_NUM = 30145; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
 var SESION_SEGUNDOS = 21600;  // 6 h; se renueva con cada uso
 var ROLES = ['dueno', 'cajero', 'motorizado'];
 
@@ -72,7 +72,8 @@ var HOJAS = {
   /* 3.1.44 favores (módulo aparte; la hoja la crea asegurarHojas_ sola) */
   favores: [['id', 't'], ['numero', 't'], ['local_id', 't'], ['creado', 'd'], ['estado', 't'], ['cliente_nombre', 't'], ['cliente_telefono', 't'],
     ['descripcion', 't'], ['recoger', 't'], ['destino', 't'], ['lat', 'n'], ['lng', 'n'], ['tarifa', 'm'], ['costo_estimado', 'm'],
-    ['motorizado_id', 't'], ['nota_local', 't'], ['actualizado', 'd'], ['actualizado_por', 't'], ['op_id', 't']]
+    ['motorizado_id', 't'], ['nota_local', 't'], ['actualizado', 'd'], ['actualizado_por', 't'], ['op_id', 't'],
+    /* 3.1.45 (al final, por nombre) */ ['recoger_lat', 'n'], ['recoger_lng', 'n'], ['en_camino', 'd'], ['entregado', 'd'], ['entrega_lat', 'n'], ['entrega_lng', 'n'], ['foto_factura', 't']]
 };
 
 /* Configuración por defecto (todo se cambia desde la pantalla). */
@@ -254,7 +255,11 @@ var ACCIONES = {
   favorCrear:         { tipo: 'publica', fn: accionFavorCrear_ },
   favorConsultar:     { tipo: 'publica', fn: accionFavorConsultar_ },
   favoresListar:      { tipo: 'sesion', roles: ['dueno', 'cajero'], fn: accionFavoresListar_ },
-  favorActualizar:    { tipo: 'sesion', roles: ['dueno', 'cajero'], fn: accionFavorActualizar_ }
+  favorActualizar:    { tipo: 'sesion', roles: ['dueno', 'cajero'], fn: accionFavorActualizar_ },
+  /* 3.1.45 favores: motorizado y foto de factura */
+  favorSali:          { tipo: 'sesion', roles: ['motorizado'], fn: accionFavorSali_ },
+  favorEntregado:     { tipo: 'sesion', roles: ['motorizado'], fn: accionFavorEntregado_ },
+  favorFotoVer:       { tipo: 'sesion', roles: ['dueno', 'cajero', 'motorizado'], fn: accionFavorFotoVer_ }
 };
 
 /* ============================================================
@@ -3010,13 +3015,15 @@ function accionMisEntregas_(data, ctx) {
   });
   var cajas = leerTabla_('caja').filter(function (c) { return String(c.estado) === 'abierta'; });
   var deuda = deudaMotorizado_(String(m.id), cajas, pedidos);
-  return { ok: true, data: {
+  var salida = { ok: true, data: {
     motorizado: { id: String(m.id), nombre: String(m.nombre) },
     pedidos: mios.map(function (p) { var salida = pedidoSalida_(p, det[String(p.id)] || []); salida.cambios_pendientes = !!bloqueos[String(p.id)]; if (String(p.estado) === 'En camino') salida.gps_tramo = gpsTramoId_(p, corteGps_(p)); return salida; }).sort(function (a, b) { return a.creado < b.creado ? -1 : 1; }),
     debe: { fondo: deuda.fondo, efectivo: deuda.efectivo, total: deuda.total },
     turno: turnoSalida_(turnoAbierto_(String(m.id))), // 3.1
     exigir_turno: siNo_(cfg.exigir_turno), codigo_entrega: siNo_(cfg.codigo_entrega)
   } };
+  var favores = favoresDelMotorizado_(m, cfg); if (favores) salida.data.favores = favores; // 3.1.45: favores asignados (solo encendido)
+  return salida;
 }
 
 function pedidoDeMotorizado_(data, ctx) {
@@ -3906,12 +3913,14 @@ function accionPedidosNuevos_(data, ctx) {
   function primerNombre(p) { var x = String(p.cliente_nombre || '').trim().split(/\s+/)[0] || ''; return /^[\p{L}\p{M}][\p{L}\p{M}'’-]{0,23}$/u.test(x) ? x : ''; }
   var pedidos = leerTabla_('pedidos').filter(permitido).filter(function (p) { nombres[String(p.id)] = primerNombre(p); return String(p.estado) === 'Recibido'; });
   var cambios = cambiosPedido_().filter(function (p) { return permitido(p) && ['Pendiente','Confirmada cliente'].indexOf(String(p.estado))>=0; });
-  return { ok: true, data: {
+  var salida = { ok: true, data: {
     ultimo: Number(CacheService.getScriptCache().get('ULTIMO_PEDIDO') || 0),
     pedidos: pedidos.map(function (p) { return { id: String(p.id), numero: String(p.numero), nombre_aviso:nombres[String(p.id)] || '' }; }),
     solicitudes: cambios.map(function (p) { return { id: String(p.id), numero: String(p.numero), estado:String(p.estado), nombre_aviso:nombres[String(p.pedido_id)] || '' }; }),
     ayudas: ayudasParaAdmin_(local) // 3.1.33: alertas de ayuda del motorizado sin atender
   } };
+  var favores = favoresAvisos_(local); if (favores) salida.data.favores = favores; // 3.1.45: aviso de favores nuevos (solo encendido)
+  return salida;
 }
 
 /* Al escanear el QR del pedido: lo busca por número. */
@@ -4650,6 +4659,7 @@ function limpiarDatosViejos() {
       actualizarCampos_('pedidos', p._fila, p, { foto_entrega: '' });
       fotos++;
     });
+    fotos += limpiarFotosFavores_(limite); // 3.1.45: también las fotos de factura de favores
     bitacora_({ usuario: 'sistema', rol: '', local_id: 'TODOS' }, 'PRIVACIDAD', 'LIMPIEZA', n + ' puntos de recorrido y ' + fotos + ' fotos de entrega (más de ' + dias + ' días)', '');
   } finally { lock.releaseLock(); }
   var cli = limpiarClientesInactivos_(); // 3.1.5 (cada anonimización toma su propio candado)
@@ -4894,7 +4904,7 @@ function limpiarClientesInactivos_() {
 /* >>> 3.1.44 favores — fase 1: el cliente pide un favor (mandado), el local lo recibe, pone tarifa y asigna motorizado.
  * Módulo aparte: hoja propia «favores», acciones propias, apagado de fábrica (favores_activo = NO). No toca pedidos,
  * caja ni inventario. Sin manejo de dinero del motorizado (eso es la fase 2, tras decisión del cliente). */
-var FAVOR_PASOS = { Recibido: ['Aceptado', 'Rechazado'], Aceptado: ['Asignado', 'Cancelado'], Asignado: ['Entregado', 'Cancelado'] };
+var FAVOR_PASOS = { Recibido: ['Aceptado', 'Rechazado'], Aceptado: ['Asignado', 'Cancelado'], Asignado: ['En camino', 'Entregado', 'Cancelado'], 'En camino': ['Entregado', 'Cancelado'] }; // 3.1.45: En camino
 function telFavor_(v) { return String(v == null ? '' : v).replace(/\D/g, ''); } // compara solo dígitos (la hoja puede guardar '+593… como texto)
 function favoresActivos_() { return String(leerConfig_().favores_activo || 'NO') === 'SI'; }
 function exigirFavores_() { if (!favoresActivos_()) throw fallo_('Este servicio no está disponible.', 'FAVORES_APAGADO'); }
@@ -4910,11 +4920,14 @@ function favorSalida_(f, interno) {
     nota_local: String(f.nota_local || ''), motorizado: '' };
   if (f.motorizado_id) {
     var m = leerTabla_('motorizados').filter(function (x) { return String(x.id) === String(f.motorizado_id); })[0];
-    if (m) o.motorizado = String(m.nombre);
+    if (m) { o.motorizado = String(m.nombre); o.motorizado_placa = String(m.placa || ''); } // 3.1.45: el cliente ve nombre y placa
   }
+  o.en_camino = iso_(f.en_camino); o.entregado = iso_(f.entregado); // 3.1.45
   if (interno) {
     o.id = String(f.id); o.local_id = String(f.local_id); o.cliente_nombre = String(f.cliente_nombre); o.cliente_telefono = String(f.cliente_telefono).replace(/^'/, '');
     o.lat = f.lat; o.lng = f.lng; o.motorizado_id = String(f.motorizado_id || ''); o.actualizado = iso_(f.actualizado);
+    o.recoger_lat = f.recoger_lat === undefined ? '' : f.recoger_lat; o.recoger_lng = f.recoger_lng === undefined ? '' : f.recoger_lng; // 3.1.45: mapa
+    o.tiene_foto = !!String(f.foto_factura || ''); // 3.1.45: la foto se ve con favorFotoVer (privada)
   }
   return o;
 }
@@ -4948,7 +4961,8 @@ function accionFavorCrear_(data) {
     var fila = { id: nuevoId_('FAV'), numero: 'FAV-' + ('000' + (todos.length + 1)).slice(-4), local_id: String(local.id), creado: ahora, estado: 'Recibido',
       cliente_nombre: nombre, cliente_telefono: tel, descripcion: descripcion, recoger: recoger, destino: destino,
       lat: coord_(data.lat, -90, 90), lng: coord_(data.lng, -180, 180), tarifa: '', costo_estimado: '', motorizado_id: '', nota_local: '',
-      actualizado: ahora, actualizado_por: 'cliente', op_id: opId };
+      actualizado: ahora, actualizado_por: 'cliente', op_id: opId,
+      recoger_lat: coord_(data.recoger_lat, -90, 90), recoger_lng: coord_(data.recoger_lng, -180, 180) }; // 3.1.45: punto de recogida (mapa)
     agregarFilas_('favores', [HOJAS.favores.map(function (c) { return fila[c[0]]; })]);
     frenoAnotar_('FAV_' + tel, 600);
     return { ok: true, data: { favor: favorSalida_(fila, false) } };
@@ -5007,5 +5021,101 @@ function accionFavorActualizar_(data, ctx) {
     bitacora_(ctx.sesion, 'FAVORES', cambios.estado ? 'ESTADO_' + String(cambios.estado).toUpperCase() : 'EDITAR', String(f.numero), ctx.dispositivo);
     return { ok: true, data: { favor: favorSalida_(f, true) } };
   } finally { lock.releaseLock(); }
+}
+/* 3.1.45 favores — entrega 1 y 2: aviso al local, favores del motorizado (Salí / Entregado con foto de factura).
+ * Aditivo: con el servicio apagado las respuestas de pedidosNuevos y misEntregas no cambian (no llevan el campo «favores»). */
+function favoresAvisos_(local) {
+  if (!favoresActivos_()) return null;
+  return leerTabla_('favores').filter(function (f) { return String(f.estado) === 'Recibido' && (local === 'TODOS' || String(f.local_id) === local); })
+    .map(function (f) { var x = String(f.cliente_nombre || '').trim().split(/\s+/)[0] || ''; return { id: String(f.id), numero: String(f.numero), nombre_aviso: /^[\p{L}\p{M}][\p{L}\p{M}'’-]{0,23}$/u.test(x) ? x : '' }; });
+}
+function favorMoto_(f) {
+  var o = favorSalida_(f, true);
+  delete o.motorizado; delete o.motorizado_placa; delete o.motorizado_id; delete o.actualizado; delete o.local_id;
+  return o;
+}
+function favoresDelMotorizado_(m, cfg) {
+  if (String(cfg.favores_activo || 'NO') !== 'SI') return null;
+  var hoy = fechaCalendario_(new Date(), cfg);
+  return leerTabla_('favores').filter(function (f) {
+    if (String(f.motorizado_id) !== String(m.id)) return false;
+    return ['Asignado', 'En camino'].indexOf(String(f.estado)) >= 0 || (String(f.estado) === 'Entregado' && fechaCalendario_(f.entregado, cfg) === hoy);
+  }).map(favorMoto_).sort(function (a, b) { return a.creado < b.creado ? -1 : 1; });
+}
+function favorDeMotorizado_(data, ctx) {
+  exigirFavores_();
+  var m = miMotorizado_(ctx), id = limpiarTexto_((data || {}).id, 60);
+  var f = leerTabla_('favores').filter(function (x) { return String(x.id) === id; })[0];
+  if (!f) throw fallo_('Ese favor ya no existe.', 'NO_EXISTE');
+  if (String(f.motorizado_id) !== String(m.id)) throw fallo_('Este favor no está asignado a usted.', 'PERMISO');
+  return f;
+}
+function accionFavorSali_(data, ctx) {
+  data = data || {};
+  var lock = candado_(), f;
+  try {
+    f = favorDeMotorizado_(data, ctx);
+    if (String(f.estado) === 'En camino') return { ok: true, data: { favor: favorMoto_(f), repetido: true } };
+    if (String(f.estado) !== 'Asignado') throw fallo_('Este favor está «' + f.estado + '». Toque Actualizar.', 'CAMBIO');
+    var cambios = { estado: 'En camino', en_camino: new Date(), actualizado: new Date(), actualizado_por: String(ctx.sesion.usuario || '') };
+    actualizarCampos_('favores', f._fila, f, cambios);
+    Object.keys(cambios).forEach(function (k) { f[k] = cambios[k]; });
+  } finally { lock.releaseLock(); }
+  bitacora_(ctx.sesion, 'FAVORES', 'SALI', String(f.numero), ctx.dispositivo);
+  return { ok: true, data: { favor: favorMoto_(f) } };
+}
+function accionFavorEntregado_(data, ctx) {
+  data = data || {};
+  favorDeMotorizado_(data, ctx); // permiso antes de guardar la foto
+  var foto = '', avisoFoto = '';
+  if (data.foto) {
+    try { foto = guardarFoto_(data.foto, 'favor-' + limpiarTexto_(data.id, 40), 'Fotos de entregas', false); }
+    catch (ef) { avisoFoto = ef.message; } // la foto de la factura es opcional: el favor igual se marca entregado
+  }
+  var lock = candado_(), f;
+  try {
+    f = favorDeMotorizado_(data, ctx);
+    if (String(f.estado) === 'Entregado') return { ok: true, data: { favor: favorMoto_(f), repetido: true } };
+    if (String(f.estado) !== 'En camino') throw fallo_('Primero toque «Salí». Este favor está «' + f.estado + '».', 'CAMBIO');
+    var cambios = { estado: 'Entregado', entregado: new Date(), entrega_lat: coord_(data.lat, -90, 90), entrega_lng: coord_(data.lng, -180, 180),
+      actualizado: new Date(), actualizado_por: String(ctx.sesion.usuario || '') };
+    if (foto) cambios.foto_factura = foto;
+    actualizarCampos_('favores', f._fila, f, cambios);
+    Object.keys(cambios).forEach(function (k) { f[k] = cambios[k]; });
+  } finally { lock.releaseLock(); }
+  bitacora_(ctx.sesion, 'FAVORES', 'ENTREGADO', String(f.numero) + (avisoFoto ? ' (sin foto)' : ''), ctx.dispositivo);
+  var r = { ok: true, data: { favor: favorMoto_(f) } };
+  if (avisoFoto) r.data.aviso_foto = avisoFoto;
+  return r;
+}
+/* Limpieza diaria (privacidad): fotos de factura de favores entregados hace más de N días. Devuelve cuántas borró. */
+function limpiarFotosFavores_(limite) {
+  if (!SpreadsheetApp.getActive().getSheetByName('favores')) return 0;
+  var n = 0;
+  leerTabla_('favores').forEach(function (f) {
+    if (!String(f.foto_factura || '') || !(f.entregado instanceof Date) || f.entregado >= limite) return;
+    var m = /\/d\/([A-Za-z0-9_-]{20,})/.exec(String(f.foto_factura)) || /id=([A-Za-z0-9_-]{20,})/.exec(String(f.foto_factura));
+    try { if (m) DriveApp.getFileById(m[1]).setTrashed(true); } catch (e) { console.error('foto favor: ' + e); }
+    actualizarCampos_('favores', f._fila, f, { foto_factura: '' });
+    n++;
+  });
+  return n;
+}
+function accionFavorFotoVer_(data, ctx) {
+  data = data || {};
+  var f;
+  if (ctx.sesion.rol === 'motorizado') f = favorDeMotorizado_(data, ctx);
+  else {
+    f = leerTabla_('favores').filter(function (x) { return String(x.id) === String(data.id); })[0];
+    if (!f) throw fallo_('Ese favor ya no existe.', 'NO_EXISTE');
+    if (!puedeVerLocal_(ctx, f.local_id)) throw fallo_('No tiene permiso para ese local.', 'PERMISO');
+  }
+  var u = String(f.foto_factura || '');
+  var fid = (/\/d\/([-\w]{20,})/.exec(u) || /[?&]id=([-\w]{20,})/.exec(u) || [])[1];
+  if (!fid) throw fallo_('Este favor no tiene foto.', 'NO_EXISTE');
+  var blob;
+  try { blob = DriveApp.getFileById(fid).getBlob(); }
+  catch (e) { throw fallo_('No se pudo abrir la foto. Intente más tarde.', 'FOTO'); }
+  return { ok: true, data: { numero: String(f.numero), entregado: iso_(f.entregado), imagen: 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes()) } };
 }
 /* <<< 3.1.44 favores */

@@ -37,7 +37,7 @@ test('acciones nuevas registradas con los roles correctos; las de antes intactas
   const { api } = preparar(false);
   assert.equal(api.ACCIONES.favorCrear.tipo, 'publica'); assert.equal(api.ACCIONES.favorConsultar.tipo, 'publica');
   assert.deepEqual(api.ACCIONES.favoresListar.roles, ['dueno', 'cajero']); assert.deepEqual(api.ACCIONES.favorActualizar.roles, ['dueno', 'cajero']);
-  assert.equal(Object.keys(api.ACCIONES).filter(k => /^favor/i.test(k)).length, 4);
+  assert.deepEqual(Object.keys(api.ACCIONES).filter(k => /^favor/i.test(k)), ['favorCrear', 'favorConsultar', 'favoresListar', 'favorActualizar', 'favorSali', 'favorEntregado', 'favorFotoVer']); // 3.1.45: +3 del motorizado
   assert.deepEqual(api.ACCIONES.pedidoCrear, { tipo: 'publica', fn: api.ACCIONES.pedidoCrear.fn });
 });
 

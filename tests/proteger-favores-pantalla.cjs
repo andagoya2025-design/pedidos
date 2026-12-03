@@ -12,4 +12,4 @@ module.exports.indexHtml=function(src){
  assert.equal(src.split(LINEA_PANEL).length-1,1,'línea de Favores en index.html esperada una sola vez');
  return src.replace(LINEA_PANEL,'');
 };
-module.exports.html=function(p,src){return p==='pedir.html'?module.exports.pedirHtml(src):p==='index.html'?module.exports.indexHtml(src):src;};
+module.exports.html=function(p,src){src=require('./proteger-favores-entrega-pantalla.cjs').revertir(p,src); /* 3.1.72: driver.html carga Favores */ return p==='pedir.html'?module.exports.pedirHtml(src):p==='index.html'?module.exports.indexHtml(src):src;};

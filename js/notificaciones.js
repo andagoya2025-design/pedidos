@@ -157,5 +157,13 @@
  }
  document.addEventListener('click',function(e){var b=e.target&&e.target.closest?e.target.closest('[data-ayuda]'):null;if(b)atenderAyuda(b.getAttribute('data-ayuda'),b);});
  /* 3.1.33 AYUDA FIN */
+ /* 3.1.72 FAVORES INICIO — avisos del servicio de favores (mandados): mismo modo, volumen, deduplicación y campana. */
+ tipos.favor={titulo:'Nuevo favor',voz:'Atención, nuevo favor recibido.',roles:['dueno','cajero'],vista:'favores'};
+ tipos.favorMoto={titulo:'Favor asignado',voz:'Atención, te asignaron un favor.',roles:['motorizado'],vista:'entregas'};
+ tipos.favorRetiro={titulo:'Favor actualizado',voz:'Atención, un favor ya no está en tus asignaciones.',roles:['motorizado'],vista:'entregas'};
+ var etiquetasFavor={favor:['nuevo favor','nuevos favores'],favorMoto:['favor asignado','favores asignados'],favorRetiro:['favor retirado','favores retirados']};
+ fraseAvisos=(function(base){return function(tipo,items){if(!etiquetasFavor[tipo])return base(tipo,items);var n=items.map(function(x){return x.nombre;}).filter(Boolean);if(items.length===1)return tipo==='favor'&&n[0]?'Nuevo favor de '+n[0]+'.':tipo==='favorMoto'&&n[0]?'Te asignaron un favor de '+n[0]+'.':tipos[tipo].voz;return 'Atención, '+items.length+' '+etiquetasFavor[tipo][1]+'.';};})(fraseAvisos);
+ fraseLote=(function(base){return function(grupos){var otros=Object.create(null),fav=[];Object.keys(grupos).forEach(function(k){if(etiquetasFavor[k])fav.push(k);else otros[k]=grupos[k];});if(!fav.length)return base(grupos);var partes=fav.map(function(k){return fraseAvisos(k,grupos[k]);});if(Object.keys(otros).length)partes.unshift(base(otros));return partes.join(' ');};})(fraseLote);
+ /* 3.1.72 FAVORES FIN */
  g.MIP_AVISOS={ayudas:ayudas,prepararIngreso:prepararIngreso,reconciliarPendientes:reconciliarPendientes,capturarSalida:capturarSalida,eliminar:eliminar,registrar:registrar,entregas:entregas,pendientesAtrasados:pendientesAtrasados,sync:sync,reset:reset,ajustes:ajustes,modo:modo,configurar:configurar,estado:function(){sync();return lista.map(function(x){return Object.assign({},x);});}};
 })(window);

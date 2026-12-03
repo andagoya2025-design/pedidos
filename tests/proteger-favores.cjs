@@ -39,6 +39,7 @@ const BLOQUES=[
 ];
 module.exports.BLOQUES=BLOQUES;
 module.exports.servidor=function(src){
+ src=require('./proteger-favores-entrega.cjs').servidor(src); // 3.1.45: primero se revierte la entrega 1 y 2 de favores
  assert.equal(src,fs.readFileSync('servidor/Codigo_MiPedido_3.1.44.txt','utf8'),'TXT 3.1.44 idéntico a Codigo.gs');
  for(const [nuevo,viejo] of BLOQUES){
   assert.equal(src.split(nuevo).length-1,1,'bloque 3.1.44 esperado una sola vez');

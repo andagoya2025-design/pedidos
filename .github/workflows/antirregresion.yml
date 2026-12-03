@@ -105,6 +105,8 @@ jobs:
 
       - name: Favores apagado sin cambios y encendido completo (cliente y panel)
         run: node tests/navegador-favores.cjs
+      - name: Favores entrega 1 y 2 (voz al local, motorizado, mapa y seguimiento del cliente)
+        run: node tests/navegador-favores-entrega.cjs
       - name: Capturas antes y después
         if: always()
         uses: actions/upload-artifact@v4
