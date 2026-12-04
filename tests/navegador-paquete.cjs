@@ -37,9 +37,9 @@ function servidor() {
     // La /exec de cada negocio ficticio responde como lo haría su script (nada real de Google).
     const hojas = ['configuracion', 'locales', 'pedidos', 'motorizados', 'zonas_envio'].map((n) => ({ nombre: n, existe: false }));
     const respuestas = {
-      [NUEVA]: { ok: true, version: '3.1.45', version_num: 30145, data: { instalado: false, hojas, config: {} } },
+      [NUEVA]: { ok: true, version: '3.1.46', version_num: 30146, data: { instalado: false, hojas, config: {} } },
       [OTRO_PROYECTO]: { ok: true, version: '2.0', version_num: 20000, data: { hojas: [{ nombre: 'pacientes' }, { nombre: 'citas' }] } },
-      [INSTALADA]: { ok: true, version: '3.1.45', version_num: 30145, data: { instalado: true, hojas, config: { negocio_nombre: 'JosephMipedido' } } }
+      [INSTALADA]: { ok: true, version: '3.1.46', version_num: 30146, data: { instalado: true, hojas, config: { negocio_nombre: 'JosephMipedido' } } }
     };
     let consultas = 0;
     await page.route(/script\.google|fonts\.g/, (r) => {

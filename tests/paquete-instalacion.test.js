@@ -134,7 +134,7 @@ test('revisarServidor: distingue el script correcto, el de otro proyecto, uno vi
 });
 
 test('versionScript lee el número del Codigo.gs vigente', () => {
-  assert.equal(P.versionScript(leer(lista.script)), 30145);
+  assert.equal(P.versionScript(leer(lista.script)), 30146);
   assert.equal(P.versionScript('sin versión'), 0);
 });
 

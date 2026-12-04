@@ -14,8 +14,9 @@
 
   function activo() { return !!(APP.publico && APP.publico.favores_activo === 'SI'); }
   function nombre() { return (APP.publico && APP.publico.favores_nombre) || 'Favores'; }
-  var ICONO = { Recibido: '🆕', Aceptado: '✅', Asignado: '🛵', 'En camino': '🛵', Entregado: '📦', Rechazado: '⛔', Cancelado: '✖️' };
+  var ICONO = { Recibido: '🆕', 'Por confirmar': '⏳', Aceptado: '✅', Asignado: '🛵', 'En camino': '🛵', Entregado: '📦', Rechazado: '⛔', Cancelado: '✖️' };
   var vistaCont = null, vistaSes = null; // 3.1.72: para refrescar la lista cuando llega un favor nuevo
+  var flujoNuevo = false, firmaVista = ''; // 3.1.74: script 3.1.46 (el cliente acepta el precio); firma que avisa cambios del cliente
   /* 3.1.72: enlace de Google Maps con el punto (si lo hay) o buscando el texto escrito por el cliente. */
   function mapa(lat, lng, texto) {
     if (lat !== '' && lat != null && lng !== '' && lng != null && isFinite(Number(lat)) && isFinite(Number(lng))) return 'https://www.google.com/maps?q=' + encodeURIComponent(lat) + ',' + encodeURIComponent(lng);
@@ -50,7 +51,7 @@
     var ses = APP.sesion;
     cont.innerHTML = '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h1 class="titulo" style="flex:1">' + UI.esc(nombre()) + '</h1>' +
       '<button class="btn secundario chico" id="fav-actualizar" type="button">↻ Actualizar</button></div>' +
-      '<p class="subtitulo">Mandados que piden tus clientes: pon la tarifa, acepta y asigna un motorizado.</p><div id="fav-lista">' + UI.esqueleto(3) + '</div>';
+      '<p class="subtitulo">Mandados que piden tus clientes: envía el precio, espera que el cliente lo acepte y asigna un motorizado.</p><div id="fav-lista">' + UI.esqueleto(3) + '</div>';
     UI.$('#fav-actualizar', cont).addEventListener('click', function (e) { UI.trabajando(e.currentTarget, function () { return cargar(cont, ses); }); });
     vistaCont = cont; vistaSes = ses;
     await cargar(cont, ses);
@@ -64,6 +65,7 @@
     catch (err) { caja.innerHTML = UI.vacio('⚠️', 'No se pudieron cargar: ' + err.message); return; }
     if (APP.sesion !== ses) return;
     if (!r.activo) { caja.innerHTML = UI.vacio('🛍️', 'El servicio está apagado. El dueño lo enciende en Configuración.'); return; }
+    flujoNuevo = r.flujo === 2; // 3.1.74: con el script 3.1.45 los botones siguen como antes
     var lista = r.favores || [];
     if (!lista.length) { caja.innerHTML = UI.vacio('🛍️', 'Todavía no hay pedidos de ' + nombre() + '.'); return; }
     caja.innerHTML = '<div class="lista">' + lista.map(tarjeta).join('') + '</div>';
@@ -76,21 +78,38 @@
   }
 
   function tarjeta(f) {
-    var botones = [];
-    if (f.estado === 'Recibido') botones.push(['aceptar', 'Aceptar', ''], ['rechazar', 'Rechazar', 'secundario']);
-    if (f.estado === 'Aceptado') botones.push(['asignar', 'Asignar motorizado', ''], ['cancelar', 'Cancelar', 'secundario']);
-    if (f.estado === 'Asignado' || f.estado === 'En camino') botones.push(['entregado', 'Entregado', ''], ['cancelar', 'Cancelar', 'secundario']);
+    var botones = [], banda = '', quien = UI.esc(String(f.cliente_nombre || 'El cliente').split(' ')[0]);
+    if (flujoNuevo) { // 3.1.74: mismo flujo que los pedidos de comida: el cliente acepta el precio y puede pedir cancelar
+      if (f.estado === 'Recibido') botones.push(['precio', 'Enviar precio', ''], ['rechazar', 'Rechazar', 'secundario']);
+      if (f.estado === 'Por confirmar') {
+        if (f.respuesta_cliente === 'No acepta') { banda = '⛔ <b>' + quien + ' no aceptó el precio.</b> Puedes enviarle otro.'; botones.push(['precio', 'Enviar otro precio', '']); }
+        else banda = '⏳ Esperando que ' + quien + ' acepte el precio.';
+        botones.push(['cancelar', 'Cancelar', 'secundario']);
+      }
+      if (f.estado === 'Aceptado') { banda = f.respuesta_cliente === 'Acepta' ? '✅ <b>' + quien + ' aceptó el precio.</b> Asigna un motorizado.' : ''; botones.push(['asignar', 'Asignar motorizado', ''], ['cancelar', 'Cancelar', 'secundario']); }
+      if (f.estado === 'Asignado') botones.push(['cambiar', 'Cambiar motorizado', 'borde']);
+      if (f.estado === 'Asignado' || f.estado === 'En camino') {
+        if (f.cancelacion === 'Pendiente') { banda = '🙋 <b>' + quien + ' pide cancelar.</b>' + (f.motivo_cliente ? ' Motivo: ' + UI.esc(f.motivo_cliente) : ''); botones.push(['cancel_si', 'Aceptar cancelación', ''], ['cancel_no', 'Rechazar cancelación', 'secundario']); }
+        else botones.push(['entregado', 'Entregado', ''], ['cancelar', 'Cancelar', 'secundario']);
+      }
+      if (f.estado === 'Cancelado' && f.motivo_cliente) banda = 'Motivo del cliente: ' + UI.esc(f.motivo_cliente);
+    } else {
+      if (f.estado === 'Recibido') botones.push(['aceptar', 'Aceptar', ''], ['rechazar', 'Rechazar', 'secundario']);
+      if (f.estado === 'Aceptado') botones.push(['asignar', 'Asignar motorizado', ''], ['cancelar', 'Cancelar', 'secundario']);
+      if (f.estado === 'Asignado' || f.estado === 'En camino') botones.push(['entregado', 'Entregado', ''], ['cancelar', 'Cancelar', 'secundario']);
+    }
     if (f.tiene_foto) botones.push(['foto', '🧾 Foto de factura', 'borde']);
     var tel = String(f.cliente_telefono || '').replace(/\D/g, '');
     return '<div class="tarjeta" data-favor="' + UI.esc(f.numero) + '">' +
       '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>' + UI.esc(f.numero) + '</strong>' +
-      '<span class="etiqueta">' + (ICONO[f.estado] || '') + ' ' + UI.esc(f.estado) + '</span></div>' +
+      '<span class="etiqueta">' + (ICONO[f.estado] || '') + ' ' + UI.esc(f.estado === 'Por confirmar' ? 'Esperando al cliente' : f.estado) + '</span></div>' +
+      (banda ? '<div class="banda" style="margin:8px 0 0;padding:8px 10px" data-fav-banda>' + banda + '</div>' : '') +
       '<p style="margin:8px 0">' + UI.esc(f.descripcion) + '</p>' +
       '<p class="ayuda" style="margin:2px 0">📍 Recoger: ' + UI.esc(f.recoger) + '</p>' +
       '<p class="ayuda" style="margin:2px 0">🏠 Llevar a: ' + UI.esc(f.destino) + '</p>' +
       '<p class="ayuda" style="margin:2px 0">👤 ' + UI.esc(f.cliente_nombre) + (tel ? ' · <a href="https://wa.me/' + tel + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</p>' +
       (f.tarifa !== '' ? '<p style="margin:6px 0 0">Tarifa: <b>' + UI.dinero(f.tarifa) + '</b>' + (f.costo_estimado !== '' ? ' · Compra estimada: ' + UI.dinero(f.costo_estimado) : '') + '</p>' : '') +
-      (f.motorizado ? '<p class="ayuda" style="margin:2px 0">🛵 ' + UI.esc(f.motorizado) + '</p>' : '') + botonesMapa(f) +
+      (f.motorizado ? '<p class="ayuda" style="margin:2px 0">🛵 ' + UI.esc(f.motorizado) + (f.motorizado_placa ? ' · ' + UI.esc(f.motorizado_placa) : '') + '</p>' : '') + botonesMapa(f) +
       (botones.length ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' + botones.map(function (b) {
         return '<button type="button" class="btn chico ' + b[2] + '" data-fav="' + b[0] + '" data-id="' + UI.esc(f.id) + '">' + UI.esc(b[1]) + '</button>';
       }).join('') + '</div>' : '') + '</div>';
@@ -99,41 +118,46 @@
   async function accion(tipo, f, cont, ses) {
     var datos = { id: f.id };
     if (tipo === 'foto') return verFoto(f);
-    if (tipo === 'aceptar') {
+    if (tipo === 'aceptar' || tipo === 'precio') { // 3.1.74: «Enviar precio» usa la misma ventana; el cliente lo acepta
       var v = await UI.ventana({
-        icono: '✅', titulo: 'Aceptar ' + f.numero,
+        icono: tipo === 'precio' ? '💵' : '✅', titulo: (tipo === 'precio' ? 'Precio para ' : 'Aceptar ') + f.numero,
+        texto: tipo === 'precio' ? 'El cliente verá este precio y tocará «Sí, acepto» o «No, gracias».' : '',
         html: '<div class="campo"><label for="fav-tarifa">Tarifa del servicio</label><input class="entrada" id="fav-tarifa" inputmode="decimal" value="' + UI.esc(f.tarifa === '' ? '' : f.tarifa) + '"></div>' +
           '<div class="campo"><label for="fav-costo">Costo estimado de la compra (opcional)</label><input class="entrada" id="fav-costo" inputmode="decimal" value="' + UI.esc(f.costo_estimado === '' ? '' : f.costo_estimado) + '"></div>' +
           '<div class="campo"><label for="fav-nota">Nota para el cliente (opcional)</label><input class="entrada" id="fav-nota" maxlength="200" value="' + UI.esc(f.nota_local || '') + '"></div>',
-        botones: [{ texto: 'Cancelar', valor: null, clase: 'secundario' }, { texto: 'Aceptar', valor: true, antes: function (vel) {
+        botones: [{ texto: 'Cancelar', valor: null, clase: 'secundario' }, { texto: tipo === 'precio' ? 'Enviar precio' : 'Aceptar', valor: true, antes: function (vel) {
           var t = UI.$('#fav-tarifa', vel).value.replace(',', '.').trim();
           if (!(t !== '' && Number(t) >= 0)) { UI.aviso('Escriba la tarifa.', 'error'); return false; }
           datos.tarifa = t; datos.costo_estimado = UI.$('#fav-costo', vel).value.replace(',', '.').trim(); datos.nota_local = UI.$('#fav-nota', vel).value;
         } }]
       });
       if (!v) return;
-      datos.estado = 'Aceptado';
-    } else if (tipo === 'asignar') {
+      datos.estado = tipo === 'precio' ? 'Por confirmar' : 'Aceptado';
+    } else if (tipo === 'asignar' || tipo === 'cambiar') {
       var motos;
-      try { var rm = await DATOS.pedir('motorizadosListar', { local_id: f.local_id }); motos = (rm.motorizados || rm || []).filter(function (m) { return m.activo !== false; }); }
+      try { var rm = await DATOS.pedir('motorizadosListar', { local_id: f.local_id }); motos = (rm.motorizados || rm || []).filter(function (m) { return m.activo !== false && !(tipo === 'cambiar' && String(m.id) === String(f.motorizado_id)); }); }
       catch (err) { return UI.error('No se pudieron cargar los motorizados', err.message); }
-      if (!motos.length) return UI.error('Sin motorizados', 'No hay motorizados activos para este local.');
+      if (!motos.length) return UI.error('Sin motorizados', tipo === 'cambiar' ? 'No hay otro motorizado activo para este local.' : 'No hay motorizados activos para este local.');
       var elegido = await UI.ventana({
-        icono: '🛵', titulo: 'Asignar ' + f.numero,
+        icono: '🛵', titulo: (tipo === 'cambiar' ? 'Cambiar motorizado · ' : 'Asignar ') + f.numero,
+        texto: tipo === 'cambiar' ? 'Ahora lo tiene ' + (f.motorizado || 'otro motorizado') + '. Dejará de verlo y recibirá un aviso.' : '',
         html: '<div class="campo"><label for="fav-moto">Motorizado</label><select class="entrada" id="fav-moto">' + motos.map(function (m) {
           return '<option value="' + UI.esc(m.id) + '">' + UI.esc(m.nombre) + '</option>'; }).join('') + '</select></div>',
-        botones: [{ texto: 'Cancelar', valor: null, clase: 'secundario' }, { texto: 'Asignar', valor: true, antes: function (vel) { datos.motorizado_id = UI.$('#fav-moto', vel).value; } }]
+        botones: [{ texto: 'Cancelar', valor: null, clase: 'secundario' }, { texto: tipo === 'cambiar' ? 'Cambiar' : 'Asignar', valor: true, antes: function (vel) { datos.motorizado_id = UI.$('#fav-moto', vel).value; } }]
       });
       if (!elegido) return;
       datos.estado = 'Asignado';
+    } else if (tipo === 'cancel_no') { // 3.1.74: el local no acepta la cancelación; el favor sigue
+      if (!(await UI.confirmar(f.numero, '¿Rechazar la cancelación? El pedido sigue con el motorizado y el cliente lo verá.', 'Sí, rechazar', true))) return;
+      datos.cancelacion = 'rechazar';
     } else {
-      var textos = { rechazar: ['Rechazado', '¿Rechazar este pedido?'], cancelar: ['Cancelado', '¿Cancelar este pedido?'], entregado: ['Entregado', '¿Marcar como entregado?'] };
+      var textos = { rechazar: ['Rechazado', '¿Rechazar este pedido?'], cancelar: ['Cancelado', '¿Cancelar este pedido?'], entregado: ['Entregado', '¿Marcar como entregado?'], cancel_si: ['Cancelado', '¿Aceptar la cancelación que pidió el cliente? El motorizado dejará de verlo.'] };
       if (!(await UI.confirmar(f.numero, textos[tipo][1], 'Sí', tipo !== 'entregado'))) return;
       datos.estado = textos[tipo][0];
     }
     try {
       await DATOS.pedir('favorActualizar', datos, { guardar: true });
-      UI.aviso(f.numero + ': ' + datos.estado + '.', 'ok');
+      UI.aviso(f.numero + ': ' + ({ 'Por confirmar': 'precio enviado al cliente', Asignado: tipo === 'cambiar' ? 'motorizado cambiado' : 'Asignado' }[datos.estado] || datos.estado || 'cancelación rechazada') + '.', 'ok');
     } catch (err) { return UI.error('No se pudo guardar', err.message); }
     if (APP.sesion === ses) cargar(cont, ses);
   }
@@ -151,7 +175,7 @@
         p.then(function (r) {
           try {
             if (!r || !Array.isArray(r.favores) || APP.sesion !== ses) return;
-            if (accionPedida === 'pedidosNuevos') avisarLocal(r.favores); else recibirMoto(r.favores, accionPedida === 'misEntregas');
+            if (accionPedida === 'pedidosNuevos') { avisarLocal(r.favores); respuestasCliente(r.favores_eventos, r.favores_firma); } else recibirMoto(r.favores, accionPedida === 'misEntregas');
           } catch (e) { /* nunca afecta pedidos ni entregas */ }
         }, function () {});
       }
@@ -166,6 +190,20 @@
     UI.aviso('🛍️ ' + nombre() + ': ' + (lista.length > 1 ? lista.length + ' pedidos nuevos.' : 'pedido nuevo.'), 'ok');
     if (APP.vistaActual === 'favores' && vistaCont && vistaSes === s && document.contains(vistaCont) && !document.querySelector('.velo')) cargar(vistaCont, vistaSes);
   }
+  /* 3.1.74: lo que hizo el cliente (aceptó, no aceptó, pide cancelar, canceló) suena una sola vez, y si la firma cambia
+     la lista se actualiza sola. Sin consultas extra: viene en la misma respuesta de pedidosNuevos (script 3.1.46). */
+  function respuestasCliente(eventos, firma) {
+    var s = APP.sesion;
+    if (!s || (s.rol !== 'dueno' && s.rol !== 'cajero')) return;
+    if (Array.isArray(eventos) && eventos.length && global.MIP_AVISOS) {
+      if (global.MIP_AVISOS.registrar('favorCliente', eventos.slice(0, 20).map(function (x) { return { id: String(x.id), numero: String(x.numero || ''), estado: String(x.estado || ''), nombre_aviso: String(x.nombre_aviso || '') }; }))) UI.vibrar([150, 80, 150]);
+    }
+    if (typeof firma !== 'string') return;
+    var cambio = firmaVista && firma !== firmaVista;
+    firmaVista = firma;
+    if (cambio && APP.vistaActual === 'favores' && vistaCont && vistaSes === s && document.contains(vistaCont) && !document.querySelector('.velo')) cargar(vistaCont, vistaSes);
+  }
+  global.addEventListener('app:sesion-terminada', function () { firmaVista = ''; });
   function recibirMoto(lista, avisar) {
     var s = APP.sesion;
     if (!s || s.rol !== 'motorizado') return;

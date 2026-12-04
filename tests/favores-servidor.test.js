@@ -37,7 +37,7 @@ test('acciones nuevas registradas con los roles correctos; las de antes intactas
   const { api } = preparar(false);
   assert.equal(api.ACCIONES.favorCrear.tipo, 'publica'); assert.equal(api.ACCIONES.favorConsultar.tipo, 'publica');
   assert.deepEqual(api.ACCIONES.favoresListar.roles, ['dueno', 'cajero']); assert.deepEqual(api.ACCIONES.favorActualizar.roles, ['dueno', 'cajero']);
-  assert.deepEqual(Object.keys(api.ACCIONES).filter(k => /^favor/i.test(k)), ['favorCrear', 'favorConsultar', 'favoresListar', 'favorActualizar', 'favorSali', 'favorEntregado', 'favorFotoVer']); // 3.1.45: +3 del motorizado
+  assert.deepEqual(Object.keys(api.ACCIONES).filter(k => /^favor/i.test(k)), ['favorCrear', 'favorConsultar', 'favoresListar', 'favorActualizar', 'favorSali', 'favorEntregado', 'favorFotoVer', 'favorResponder', 'favorCancelarSolicitar']); // 3.1.45: +3 del motorizado
   assert.deepEqual(api.ACCIONES.pedidoCrear, { tipo: 'publica', fn: api.ACCIONES.pedidoCrear.fn });
 });
 
@@ -96,10 +96,11 @@ test('flujo completo: tarifa, aceptar, asignar, entregar; reglas de cada paso', 
   const { api } = preparar(true);
   const id = (api.accionFavorCrear_(pedido()), api.accionFavoresListar_({}, C1).data.favores[0].id);
   assert.throws(() => api.accionFavorActualizar_({ id, estado: 'Entregado' }, C1), x => x.codigo === 'ESTADO');
-  assert.throws(() => api.accionFavorActualizar_({ id, estado: 'Aceptado' }, C1), /tarifa/);
+  assert.throws(() => api.accionFavorActualizar_({ id, estado: 'Aceptado' }, C1), /precio/); // 3.1.46: el precio se envía al cliente
   assert.throws(() => api.accionFavorActualizar_({ id, tarifa: -1 }, C1), /Tarifa no válido/);
   let f = api.accionFavorActualizar_({ id, estado: 'Aceptado', tarifa: '2.5', costo_estimado: 4.2, nota_local: 'Pague en efectivo' }, C1).data.favor;
-  assert.equal(f.estado, 'Aceptado'); assert.equal(f.tarifa, 2.5); assert.equal(f.costo_estimado, 4.2);
+  assert.equal(f.estado, 'Por confirmar'); assert.equal(f.tarifa, 2.5); assert.equal(f.costo_estimado, 4.2); // 3.1.46: espera al cliente
+  assert.equal(api.ACCIONES.favorResponder.fn({ numero: 'FAV-0001', telefono: '0991234567', acepta: true }).data.favor.estado, 'Aceptado');
   assert.equal(api.accionFavorActualizar_({ id, estado: 'Aceptado' }, C1).data.repetido, true);
   assert.throws(() => api.accionFavorActualizar_({ id, estado: 'Asignado', motorizado_id: 'M9' }, C1), /motorizado activo/);
   assert.throws(() => api.accionFavorActualizar_({ id, estado: 'Asignado', motorizado_id: 'M2' }, C1), /no atiende/);

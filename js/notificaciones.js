@@ -166,6 +166,11 @@
  var etiquetasFavor={favor:['nuevo pedido',' pedidos nuevos'],favorMoto:['pedido asignado',' pedidos asignados'],favorRetiro:['pedido retirado',' pedidos ya no están en tus asignaciones']};
  fraseAvisos=(function(base){return function(tipo,items){if(!etiquetasFavor[tipo])return base(tipo,items);var n=items.map(function(x){return x.nombre;}).filter(Boolean);if(items.length===1)return tipo==='favor'&&n[0]?servicio()+': nuevo pedido de '+n[0]+'.':tipo==='favorMoto'&&n[0]?servicio()+': tienes un pedido de '+n[0]+'.':tipos[tipo].voz;return servicio()+': '+items.length+etiquetasFavor[tipo][1]+'.';};})(fraseAvisos);
  fraseLote=(function(base){return function(grupos){var otros=Object.create(null),fav=[];Object.keys(grupos).forEach(function(k){if(etiquetasFavor[k])fav.push(k);else otros[k]=grupos[k];});if(!fav.length)return base(grupos);var partes=fav.map(function(k){return fraseAvisos(k,grupos[k]);});if(Object.keys(otros).length)partes.unshift(base(otros));return partes.join(' ');};})(fraseLote);
+ /* 3.1.74: respuestas del cliente (aceptó el precio, no lo aceptó, pide cancelar, canceló), con el mismo motor de avisos. */
+ tipos.favorCliente={get titulo(){return servicio()+': respuesta del cliente';},get voz(){return servicio()+': un cliente respondió.';},roles:['dueno','cajero'],vista:'favores'};
+ etiquetasFavor.favorCliente=['respuesta del cliente',' respuestas de clientes'];
+ var frasesCliente={acepto:' aceptó el precio',no_acepto:' no aceptó el precio',cancelar:' pide cancelar',cancelo:' canceló su pedido'};
+ fraseAvisos=(function(base){return function(tipo,items){if(tipo!=='favorCliente'||items.length!==1||!frasesCliente[items[0].estado])return base(tipo,items);return servicio()+': '+(items[0].nombre||'un cliente')+frasesCliente[items[0].estado]+'.';};})(fraseAvisos);
  /* 3.1.72 FAVORES FIN */
  g.MIP_AVISOS={ayudas:ayudas,prepararIngreso:prepararIngreso,reconciliarPendientes:reconciliarPendientes,capturarSalida:capturarSalida,eliminar:eliminar,registrar:registrar,entregas:entregas,pendientesAtrasados:pendientesAtrasados,sync:sync,reset:reset,ajustes:ajustes,modo:modo,configurar:configurar,estado:function(){sync();return lista.map(function(x){return Object.assign({},x);});}};
 })(window);

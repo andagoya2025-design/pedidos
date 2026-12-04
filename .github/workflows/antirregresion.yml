@@ -107,6 +107,8 @@ jobs:
         run: node tests/navegador-favores.cjs
       - name: Favores entrega 1 y 2 (voz al local, motorizado, mapa y seguimiento del cliente)
         run: node tests/navegador-favores-entrega.cjs
+      - name: Favores 3.1.46 (precio que acepta el cliente, cancelación, cambiar motorizado, varios favores)
+        run: node tests/navegador-favores-precio.cjs
       - name: Capturas antes y después
         if: always()
         uses: actions/upload-artifact@v4

@@ -18,11 +18,11 @@
  * ============================================================
  */
 
-var APP_VERSION = '3.1.45';
+var APP_VERSION = '3.1.46';
 // Marcador opaco, sin datos de pedidos. Una ejecución de Apps Script tiene su propio estado.
 var syncPendiente_ = false;
 var gpsPendiente_ = false, gpsSolo_ = false; // 3.1.42: los puntos GPS no mueven la señal general de sincronización
-var APP_VERSION_NUM = 30145; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
+var APP_VERSION_NUM = 30146; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
 var SESION_SEGUNDOS = 21600;  // 6 h; se renueva con cada uso
 var ROLES = ['dueno', 'cajero', 'motorizado'];
 
@@ -73,7 +73,8 @@ var HOJAS = {
   favores: [['id', 't'], ['numero', 't'], ['local_id', 't'], ['creado', 'd'], ['estado', 't'], ['cliente_nombre', 't'], ['cliente_telefono', 't'],
     ['descripcion', 't'], ['recoger', 't'], ['destino', 't'], ['lat', 'n'], ['lng', 'n'], ['tarifa', 'm'], ['costo_estimado', 'm'],
     ['motorizado_id', 't'], ['nota_local', 't'], ['actualizado', 'd'], ['actualizado_por', 't'], ['op_id', 't'],
-    /* 3.1.45 (al final, por nombre) */ ['recoger_lat', 'n'], ['recoger_lng', 'n'], ['en_camino', 'd'], ['entregado', 'd'], ['entrega_lat', 'n'], ['entrega_lng', 'n'], ['foto_factura', 't']]
+    /* 3.1.45 (al final, por nombre) */ ['recoger_lat', 'n'], ['recoger_lng', 'n'], ['en_camino', 'd'], ['entregado', 'd'], ['entrega_lat', 'n'], ['entrega_lng', 'n'], ['foto_factura', 't'],
+    /* 3.1.46 (al final, por nombre) */ ['respuesta_cliente', 't'], ['respondido', 'd'], ['cancelacion_solicitada', 't'], ['motivo_cliente', 't']]
 };
 
 /* Configuración por defecto (todo se cambia desde la pantalla). */
@@ -259,7 +260,10 @@ var ACCIONES = {
   /* 3.1.45 favores: motorizado y foto de factura */
   favorSali:          { tipo: 'sesion', roles: ['motorizado'], fn: accionFavorSali_ },
   favorEntregado:     { tipo: 'sesion', roles: ['motorizado'], fn: accionFavorEntregado_ },
-  favorFotoVer:       { tipo: 'sesion', roles: ['dueno', 'cajero', 'motorizado'], fn: accionFavorFotoVer_ }
+  favorFotoVer:       { tipo: 'sesion', roles: ['dueno', 'cajero', 'motorizado'], fn: accionFavorFotoVer_ },
+  /* 3.1.46 favores: el cliente acepta el precio y puede pedir la cancelación */
+  favorResponder:         { tipo: 'publica', fn: accionFavorResponder_ },
+  favorCancelarSolicitar: { tipo: 'publica', fn: accionFavorCancelarSolicitar_ }
 };
 
 /* ============================================================
@@ -3920,6 +3924,7 @@ function accionPedidosNuevos_(data, ctx) {
     ayudas: ayudasParaAdmin_(local) // 3.1.33: alertas de ayuda del motorizado sin atender
   } };
   var favores = favoresAvisos_(local); if (favores) salida.data.favores = favores; // 3.1.45: aviso de favores nuevos (solo encendido)
+  if (favores) { var ev = favoresEventos_(local); salida.data.favores_eventos = ev.eventos; salida.data.favores_firma = ev.firma; } // 3.1.46
   return salida;
 }
 
@@ -4904,7 +4909,7 @@ function limpiarClientesInactivos_() {
 /* >>> 3.1.44 favores — fase 1: el cliente pide un favor (mandado), el local lo recibe, pone tarifa y asigna motorizado.
  * Módulo aparte: hoja propia «favores», acciones propias, apagado de fábrica (favores_activo = NO). No toca pedidos,
  * caja ni inventario. Sin manejo de dinero del motorizado (eso es la fase 2, tras decisión del cliente). */
-var FAVOR_PASOS = { Recibido: ['Aceptado', 'Rechazado'], Aceptado: ['Asignado', 'Cancelado'], Asignado: ['En camino', 'Entregado', 'Cancelado'], 'En camino': ['Entregado', 'Cancelado'] }; // 3.1.45: En camino
+var FAVOR_PASOS = { Recibido: ['Por confirmar', 'Rechazado'], 'Por confirmar': ['Por confirmar', 'Cancelado'], Aceptado: ['Asignado', 'Cancelado'], Asignado: ['Asignado', 'En camino', 'Entregado', 'Cancelado'], 'En camino': ['Entregado', 'Cancelado'] }; // 3.1.45: En camino; 3.1.46: Por confirmar (el cliente acepta el precio) y cambiar motorizado
 function telFavor_(v) { return String(v == null ? '' : v).replace(/\D/g, ''); } // compara solo dígitos (la hoja puede guardar '+593… como texto)
 function favoresActivos_() { return String(leerConfig_().favores_activo || 'NO') === 'SI'; }
 function exigirFavores_() { if (!favoresActivos_()) throw fallo_('Este servicio no está disponible.', 'FAVORES_APAGADO'); }
@@ -4923,11 +4928,16 @@ function favorSalida_(f, interno) {
     if (m) { o.motorizado = String(m.nombre); o.motorizado_placa = String(m.placa || ''); } // 3.1.45: el cliente ve nombre y placa
   }
   o.en_camino = iso_(f.en_camino); o.entregado = iso_(f.entregado); // 3.1.45
+  /* 3.1.46: respuesta del cliente al precio y solicitud de cancelación */
+  o.flujo = 2; o.respuesta_cliente = String(f.respuesta_cliente || ''); o.cancelacion = String(f.cancelacion_solicitada || '');
+  o.puede_responder = String(f.estado) === 'Por confirmar' && o.respuesta_cliente !== 'No acepta';
+  o.puede_cancelar = ['Recibido', 'Por confirmar', 'Aceptado', 'Asignado'].indexOf(String(f.estado)) >= 0 && o.cancelacion !== 'Pendiente';
   if (interno) {
     o.id = String(f.id); o.local_id = String(f.local_id); o.cliente_nombre = String(f.cliente_nombre); o.cliente_telefono = String(f.cliente_telefono).replace(/^'/, '');
     o.lat = f.lat; o.lng = f.lng; o.motorizado_id = String(f.motorizado_id || ''); o.actualizado = iso_(f.actualizado);
     o.recoger_lat = f.recoger_lat === undefined ? '' : f.recoger_lat; o.recoger_lng = f.recoger_lng === undefined ? '' : f.recoger_lng; // 3.1.45: mapa
     o.tiene_foto = !!String(f.foto_factura || ''); // 3.1.45: la foto se ve con favorFotoVer (privada)
+    o.motivo_cliente = String(f.motivo_cliente || ''); o.respondido = iso_(f.respondido); // 3.1.46
   }
   return o;
 }
@@ -4984,7 +4994,7 @@ function accionFavoresListar_(data, ctx) {
   var local = localDeSesion_(ctx, (data || {}).local_id);
   var lista = leerTabla_('favores').filter(function (f) { return local === 'TODOS' || String(f.local_id) === local; })
     .sort(function (a, b) { return (b.creado instanceof Date ? b.creado.getTime() : 0) - (a.creado instanceof Date ? a.creado.getTime() : 0); }).slice(0, 100);
-  return { ok: true, data: { activo: true, nombre: String(cfg.favores_nombre || 'Favores'), favores: lista.map(function (f) { return favorSalida_(f, true); }) } };
+  return { ok: true, data: { activo: true, flujo: 2, nombre: String(cfg.favores_nombre || 'Favores'), favores: lista.map(function (f) { return favorSalida_(f, true); }) } }; // 3.1.46: flujo 2 = el cliente acepta el precio
 }
 function accionFavorActualizar_(data, ctx) {
   exigirFavores_();
@@ -4996,13 +5006,26 @@ function accionFavorActualizar_(data, ctx) {
     if (!f) throw fallo_('Ese favor ya no existe.');
     if (!puedeVerLocal_(ctx, f.local_id)) throw fallo_('No tiene permiso para ese local.', 'PERMISO');
     var cambios = {};
+    if (estado === 'Aceptado' && ['Recibido', 'Por confirmar'].indexOf(String(f.estado)) >= 0) estado = 'Por confirmar'; // 3.1.46: pantalla anterior; el cliente acepta el precio
     if ('tarifa' in data) cambios.tarifa = dineroFavor_(data.tarifa, 1000, 'Tarifa');
     if ('costo_estimado' in data) cambios.costo_estimado = dineroFavor_(data.costo_estimado, 10000, 'Costo estimado');
     if ('nota_local' in data) cambios.nota_local = limpiarTexto_(data.nota_local, 200);
-    if (estado && estado !== String(f.estado)) {
+    if (['Entregado', 'Rechazado', 'Cancelado'].indexOf(String(f.estado)) >= 0 && (estado && estado !== String(f.estado) || data.cancelacion || Object.keys(cambios).length)) throw fallo_('Ese favor ya está cerrado.', 'ESTADO'); // 3.1.46
+    var precioNuevo = 'tarifa' in cambios && String(cambios.tarifa) !== String(f.tarifa === '' ? '' : redondear_(f.tarifa));
+    if (precioNuevo && ['Recibido', 'Por confirmar'].indexOf(String(f.estado)) < 0) throw fallo_('El cliente ya aceptó el precio. No se puede cambiar.', 'ESTADO'); // 3.1.46
+    if (data.cancelacion === 'rechazar') { // 3.1.46: el local no acepta la cancelación pedida por el cliente
+      if (String(f.cancelacion_solicitada) !== 'Pendiente') return { ok: true, data: { favor: favorSalida_(f, true), repetido: true } };
+      cambios.cancelacion_solicitada = 'Rechazada';
+    }
+    var mismo = estado && estado === String(f.estado), reasignar = mismo && estado === 'Asignado', reenviar = mismo && estado === 'Por confirmar';
+    if (reasignar && limpiarTexto_(data.motorizado_id, 60) === String(f.motorizado_id)) reasignar = false; // 3.1.46: reintento del mismo cambio
+    if (reenviar && !precioNuevo && String(f.respuesta_cliente) !== 'No acepta') reenviar = false;
+    if (estado && (!mismo || reasignar || reenviar)) {
       if ((FAVOR_PASOS[String(f.estado)] || []).indexOf(estado) < 0) throw fallo_('No se puede pasar de ' + f.estado + ' a ' + estado + '.', 'ESTADO');
       var tarifa = 'tarifa' in cambios ? cambios.tarifa : f.tarifa;
-      if (estado === 'Aceptado' && tarifa === '') throw fallo_('Ponga la tarifa del servicio antes de aceptar.');
+      if (estado === 'Por confirmar' && tarifa === '') throw fallo_('Ponga el precio del servicio antes de enviarlo.');
+      if (estado === 'Por confirmar') { cambios.respuesta_cliente = ''; cambios.respondido = ''; } // 3.1.46: el cliente debe aceptar este precio
+      if (estado === 'Cancelado' && String(f.cancelacion_solicitada) === 'Pendiente') cambios.cancelacion_solicitada = 'Aceptada';
       if (estado === 'Asignado') {
         var mid = limpiarTexto_(data.motorizado_id, 60);
         var m = leerTabla_('motorizados').filter(function (x) { return String(x.id) === mid && x.activo === true; })[0];
@@ -5010,15 +5033,15 @@ function accionFavorActualizar_(data, ctx) {
         if (String(m.local_id || 'TODOS') !== 'TODOS' && String(m.local_id) !== String(f.local_id)) throw fallo_('Ese motorizado no atiende este local.');
         cambios.motorizado_id = mid;
       }
-      cambios.estado = estado;
-    } else if (estado === String(f.estado) && !Object.keys(cambios).length) {
+      if (!mismo) cambios.estado = estado;
+    } else if (estado === String(f.estado) && (!Object.keys(cambios).length || mismo && !precioNuevo && !('costo_estimado' in data) && !('nota_local' in data) && !cambios.cancelacion_solicitada)) {
       return { ok: true, data: { favor: favorSalida_(f, true), repetido: true } };
     }
     if (['Entregado', 'Rechazado', 'Cancelado'].indexOf(String(f.estado)) >= 0 && Object.keys(cambios).length) throw fallo_('Ese favor ya está cerrado.', 'ESTADO');
     cambios.actualizado = new Date(); cambios.actualizado_por = String(ctx.sesion.usuario || '');
     actualizarCampos_('favores', f._fila, f, cambios);
     Object.keys(cambios).forEach(function (k) { f[k] = cambios[k]; });
-    bitacora_(ctx.sesion, 'FAVORES', cambios.estado ? 'ESTADO_' + String(cambios.estado).toUpperCase() : 'EDITAR', String(f.numero), ctx.dispositivo);
+    bitacora_(ctx.sesion, 'FAVORES', cambios.estado ? 'ESTADO_' + String(cambios.estado).toUpperCase() : reasignar ? 'REASIGNAR' : reenviar ? 'PRECIO' : cambios.cancelacion_solicitada ? 'CANCELACION_RECHAZADA' : 'EDITAR', String(f.numero), ctx.dispositivo);
     return { ok: true, data: { favor: favorSalida_(f, true) } };
   } finally { lock.releaseLock(); }
 }
@@ -5032,6 +5055,7 @@ function favoresAvisos_(local) {
 function favorMoto_(f) {
   var o = favorSalida_(f, true);
   delete o.motorizado; delete o.motorizado_placa; delete o.motorizado_id; delete o.actualizado; delete o.local_id;
+  delete o.motivo_cliente; delete o.respondido; delete o.puede_responder; delete o.puede_cancelar; // 3.1.46: el motorizado no los necesita
   return o;
 }
 function favoresDelMotorizado_(m, cfg) {
@@ -5117,5 +5141,76 @@ function accionFavorFotoVer_(data, ctx) {
   try { blob = DriveApp.getFileById(fid).getBlob(); }
   catch (e) { throw fallo_('No se pudo abrir la foto. Intente más tarde.', 'FOTO'); }
   return { ok: true, data: { numero: String(f.numero), entregado: iso_(f.entregado), imagen: 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes()) } };
+}
+/* 3.1.46 favores — el cliente acepta el precio (como «Sí, acepto el importe» de los pedidos) y pide la cancelación.
+ * Hoja favores, columnas al final por nombre. No usa la hoja ni las funciones de cambios de pedidos. */
+function favorDelCliente_(data, clave) {
+  exigirFavores_();
+  data = data || {};
+  var tel = normalizarTelefono_(data.telefono, leerConfig_().pais_codigo), numero = limpiarTexto_(data.numero, 20).toUpperCase();
+  if (!tel || !numero) throw fallo_('Escriba el número del pedido y su celular.');
+  frenoRevisar_(clave + tel, 10, 'Demasiados intentos con este celular. Espere 10 minutos o escríbanos por WhatsApp.');
+  var f = leerTabla_('favores').filter(function (x) { return String(x.numero) === numero && telFavor_(x.cliente_telefono) === telFavor_(tel); })[0];
+  if (!f) { frenoAnotar_(clave + tel, 600); throw fallo_('No encontramos ese pedido con este celular.', 'NO_EXISTE'); }
+  return f;
+}
+function accionFavorResponder_(data) {
+  data = data || {};
+  var id = String(favorDelCliente_(data, 'FAVR_').id), acepta = data.acepta === true || data.acepta === 'SI' || data.acepta === 'true';
+  var lock = candado_(), f;
+  try {
+    f = leerTabla_('favores').filter(function (x) { return String(x.id) === id; })[0];
+    var resp = String(f.respuesta_cliente || '');
+    if (acepta && resp === 'Acepta' && ['Aceptado', 'Asignado', 'En camino', 'Entregado'].indexOf(String(f.estado)) >= 0) return { ok: true, data: { favor: favorSalida_(f, false), repetido: true } };
+    if (!acepta && String(f.estado) === 'Por confirmar' && resp === 'No acepta') return { ok: true, data: { favor: favorSalida_(f, false), repetido: true } };
+    if (String(f.estado) !== 'Por confirmar') throw fallo_('Este pedido ya no espera tu respuesta. Actualiza.', 'CAMBIO');
+    if ('tarifa' in data && data.tarifa !== '' && data.tarifa != null && redondear_(data.tarifa) !== redondear_(f.tarifa)) throw fallo_('El precio cambió. Revísalo otra vez.', 'CAMBIO');
+    var ahora = new Date(), cambios = acepta ? { estado: 'Aceptado', respuesta_cliente: 'Acepta' } : { respuesta_cliente: 'No acepta' };
+    cambios.respondido = ahora; cambios.actualizado = ahora; cambios.actualizado_por = 'cliente';
+    actualizarCampos_('favores', f._fila, f, cambios);
+    Object.keys(cambios).forEach(function (k) { f[k] = cambios[k]; });
+  } finally { lock.releaseLock(); }
+  bitacora_({ usuario: 'cliente', rol: '', local_id: String(f.local_id) }, 'FAVORES', acepta ? 'CLIENTE_ACEPTA' : 'CLIENTE_NO_ACEPTA', String(f.numero), '');
+  return { ok: true, data: { favor: favorSalida_(f, false) } };
+}
+function accionFavorCancelarSolicitar_(data) {
+  data = data || {};
+  var base = favorDelCliente_(data, 'FAVC_'), id = String(base.id), motivo = limpiarTexto_(data.motivo, 200), tel = telFavor_(base.cliente_telefono);
+  var lock = candado_(), f, cancelado = false;
+  try {
+    f = leerTabla_('favores').filter(function (x) { return String(x.id) === id; })[0];
+    var st = String(f.estado);
+    if (st === 'Cancelado') return { ok: true, data: { favor: favorSalida_(f, false), cancelado: true, repetido: true } };
+    if (st === 'Entregado' || st === 'Rechazado') throw fallo_('Este pedido ya está cerrado.', 'ESTADO');
+    if (st === 'En camino') throw fallo_('Tu pedido ya va en camino. Para cancelar, llama al local.', 'EN_CAMINO');
+    if (st === 'Asignado' && String(f.cancelacion_solicitada) === 'Pendiente') return { ok: true, data: { favor: favorSalida_(f, false), repetido: true } };
+    var ahora = new Date(), cambios = { motivo_cliente: motivo, actualizado: ahora, actualizado_por: 'cliente' };
+    if (st === 'Asignado') cambios.cancelacion_solicitada = 'Pendiente'; // ya hay motorizado: el local decide
+    else { cambios.estado = 'Cancelado'; cambios.cancelacion_solicitada = 'Aceptada'; cancelado = true; } // nadie salió todavía: se cancela al toque
+    actualizarCampos_('favores', f._fila, f, cambios);
+    Object.keys(cambios).forEach(function (k) { f[k] = cambios[k]; });
+  } finally { lock.releaseLock(); }
+  frenoAnotar_('FAVC_' + tel, 600);
+  bitacora_({ usuario: 'cliente', rol: '', local_id: String(f.local_id) }, 'FAVORES', cancelado ? 'CLIENTE_CANCELA' : 'CLIENTE_PIDE_CANCELAR', String(f.numero), '');
+  return { ok: true, data: { favor: favorSalida_(f, false), cancelado: cancelado } };
+}
+/* Avisos al local de lo que hizo el cliente y una firma corta: si cambia, el panel recarga la lista (sin consultas extra). */
+function favoresEventos_(local) {
+  var eventos = [], firma = [], hace = Date.now() - 6 * 3600000;
+  leerTabla_('favores').forEach(function (f) {
+    if (!(local === 'TODOS' || String(f.local_id) === local)) return;
+    var st = String(f.estado), act = f.actualizado instanceof Date ? f.actualizado.getTime() : 0;
+    if (['Entregado', 'Rechazado', 'Cancelado'].indexOf(st) < 0 || act > hace) firma.push(String(f.id) + '|' + st + '|' + act);
+    var x = String(f.cliente_nombre || '').trim().split(/\s+/)[0] || '', nombre = /^[\p{L}\p{M}][\p{L}\p{M}'’-]{0,23}$/u.test(x) ? x : '';
+    var r = f.respondido instanceof Date ? f.respondido.getTime() : act, tipo = '';
+    if (st === 'Aceptado' && String(f.respuesta_cliente) === 'Acepta') tipo = 'acepto';
+    else if (st === 'Por confirmar' && String(f.respuesta_cliente) === 'No acepta') tipo = 'no_acepto';
+    else if (String(f.cancelacion_solicitada) === 'Pendiente' && ['Asignado', 'En camino'].indexOf(st) >= 0) { tipo = 'cancelar'; r = act; }
+    else if (st === 'Cancelado' && String(f.actualizado_por) === 'cliente' && act > Date.now() - 1800000) { tipo = 'cancelo'; r = act; }
+    if (tipo) eventos.push({ id: String(f.id) + ':' + tipo + ':' + r, numero: String(f.numero), estado: tipo, nombre_aviso: nombre });
+  });
+  var h = 0, t = firma.sort().join(';');
+  for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+  return { eventos: eventos.slice(0, 20), firma: firma.length + ':' + (h >>> 0).toString(36) };
 }
 /* <<< 3.1.44 favores */

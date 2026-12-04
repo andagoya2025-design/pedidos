@@ -32,7 +32,7 @@ test('acciones del motorizado y de la foto: registradas con los roles correctos'
   const { api } = preparar(false);
   assert.deepEqual(api.ACCIONES.favorSali.roles, ['motorizado']); assert.deepEqual(api.ACCIONES.favorEntregado.roles, ['motorizado']);
   assert.deepEqual(api.ACCIONES.favorFotoVer.roles, ['dueno', 'cajero', 'motorizado']);
-  assert.equal(api.APP_VERSION, '3.1.45');
+  assert.equal(api.APP_VERSION, '3.1.46'); // 3.1.46: precio que acepta el cliente
 });
 
 test('apagado: pedidosNuevos y misEntregas responden igual que antes (sin campo «favores») y las acciones nuevas se niegan', () => {
@@ -56,7 +56,7 @@ test('punta a punta: aviso al local, mapa, motorizado, estados del cliente y fot
   const listado = api.accionFavoresListar_({}, C1).data.favores[0];
   assert.equal(listado.recoger_lat, -0.2201); assert.equal(listado.recoger_lng, -78.5123); assert.equal(listado.lat, -0.19); assert.equal(listado.tiene_foto, false);
   // 3. Acepta con tarifa: el aviso se apaga solo.
-  api.accionFavorActualizar_({ id: listado.id, estado: 'Aceptado', tarifa: '2.5', costo_estimado: '5' }, C1);
+  api.accionFavorActualizar_({ id: listado.id, estado: 'Aceptado', tarifa: '2.5', costo_estimado: '5' }, C1); api.ACCIONES.favorResponder.fn({ numero: 'FAV-0001', telefono: '0991234567', acepta: true }); /* 3.1.46: el cliente acepta el precio */
   assert.equal(A('pedidosNuevos')({}, D).data.favores.length, 0);
   // 4. Antes de asignar, el motorizado no lo ve.
   assert.deepEqual(A('misEntregas')({}, M1).data.favores, []);
@@ -89,7 +89,7 @@ test('foto de factura privada: la ven el dueño, el cajero de ese local y el mot
   const { e, api, A } = preparar(true);
   api.accionFavorCrear_(pedido());
   const id = api.accionFavoresListar_({}, D).data.favores[0].id;
-  api.accionFavorActualizar_({ id, estado: 'Aceptado', tarifa: '2' }, D); api.accionFavorActualizar_({ id, estado: 'Asignado', motorizado_id: 'M1' }, D);
+  api.accionFavorActualizar_({ id, estado: 'Aceptado', tarifa: '2' }, D); api.ACCIONES.favorResponder.fn({ numero: 'FAV-0001', telefono: '0991234567', acepta: true }); /* 3.1.46: el cliente acepta el precio */ api.accionFavorActualizar_({ id, estado: 'Asignado', motorizado_id: 'M1' }, D);
   A('favorSali')({ id }, M1); A('favorEntregado')({ id }, M1);
   assert.throws(() => A('favorFotoVer')({ id }, D), x => x.codigo === 'NO_EXISTE', 'sin foto');
   const f = api.leerTabla_('favores')[0]; api.actualizarCampos_('favores', f._fila, f, { foto_factura: 'https://drive.google.com/file/d/' + 'F'.repeat(25) + '/view' });
@@ -105,7 +105,7 @@ test('cancelar en camino: el motorizado deja de verlo y ya no puede marcarlo ent
   const { api, A } = preparar(true);
   api.accionFavorCrear_(pedido());
   const id = api.accionFavoresListar_({}, D).data.favores[0].id;
-  api.accionFavorActualizar_({ id, estado: 'Aceptado', tarifa: '2' }, D); api.accionFavorActualizar_({ id, estado: 'Asignado', motorizado_id: 'M1' }, D);
+  api.accionFavorActualizar_({ id, estado: 'Aceptado', tarifa: '2' }, D); api.ACCIONES.favorResponder.fn({ numero: 'FAV-0001', telefono: '0991234567', acepta: true }); /* 3.1.46: el cliente acepta el precio */ api.accionFavorActualizar_({ id, estado: 'Asignado', motorizado_id: 'M1' }, D);
   A('favorSali')({ id }, M1);
   api.accionFavorActualizar_({ id, estado: 'Cancelado' }, C1);
   assert.deepEqual(A('misEntregas')({}, M1).data.favores, []);
@@ -118,7 +118,7 @@ test('el local también puede pasar a «En camino» y a «Entregado» desde el p
   api.accionFavorCrear_(pedido());
   const id = api.accionFavoresListar_({}, D).data.favores[0].id;
   assert.throws(() => api.accionFavorActualizar_({ id, estado: 'En camino' }, D), x => x.codigo === 'ESTADO');
-  api.accionFavorActualizar_({ id, estado: 'Aceptado', tarifa: '2' }, D); api.accionFavorActualizar_({ id, estado: 'Asignado', motorizado_id: 'M1' }, D);
+  api.accionFavorActualizar_({ id, estado: 'Aceptado', tarifa: '2' }, D); api.ACCIONES.favorResponder.fn({ numero: 'FAV-0001', telefono: '0991234567', acepta: true }); /* 3.1.46: el cliente acepta el precio */ api.accionFavorActualizar_({ id, estado: 'Asignado', motorizado_id: 'M1' }, D);
   assert.equal(api.accionFavorActualizar_({ id, estado: 'En camino' }, D).data.favor.estado, 'En camino');
   assert.equal(api.accionFavorActualizar_({ id, estado: 'Entregado' }, D).data.favor.estado, 'Entregado');
 });
@@ -138,10 +138,11 @@ test('hoja vieja de favores (3.1.44, sin columnas nuevas) y columnas movidas: se
   api.asegurarHojas_(); api.olvidar();
   const titulos = e.hojas.favores.datos[0];
   assert.deepEqual(titulos.slice(0, 19), viejas.slice().reverse(), 'las columnas del dueño no se mueven');
-  assert.deepEqual(titulos.slice(19), ['recoger_lat', 'recoger_lng', 'en_camino', 'entregado', 'entrega_lat', 'entrega_lng', 'foto_factura']);
+  assert.deepEqual(titulos.slice(19, 26), ['recoger_lat', 'recoger_lng', 'en_camino', 'entregado', 'entrega_lat', 'entrega_lng', 'foto_factura']);
+  assert.deepEqual(titulos.slice(26), ['respuesta_cliente', 'respondido', 'cancelacion_solicitada', 'motivo_cliente'], '3.1.46: también al final, por nombre');
   api.accionFavorCrear_(pedido({ recoger_lat: -0.1, recoger_lng: -78.4 }));
   const id = api.accionFavoresListar_({}, D).data.favores[0].id;
-  api.accionFavorActualizar_({ id, estado: 'Aceptado', tarifa: '3' }, D); api.accionFavorActualizar_({ id, estado: 'Asignado', motorizado_id: 'M1' }, D);
+  api.accionFavorActualizar_({ id, estado: 'Aceptado', tarifa: '3' }, D); api.ACCIONES.favorResponder.fn({ numero: 'FAV-0001', telefono: '0991234567', acepta: true }); /* 3.1.46: el cliente acepta el precio */ api.accionFavorActualizar_({ id, estado: 'Asignado', motorizado_id: 'M1' }, D);
   A('favorSali')({ id }, M1);
   const f = api.accionFavoresListar_({}, D).data.favores[0];
   assert.equal(f.estado, 'En camino'); assert.equal(f.recoger_lat, -0.1); assert.equal(f.tarifa, 3); assert.equal(f.cliente_nombre, 'Ana María');

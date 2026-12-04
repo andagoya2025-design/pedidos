@@ -6,11 +6,11 @@ const fn = (n) => { const i = gs.indexOf('function ' + n + '('); assert.ok(i >= 
 const fallo_ = (m, c) => { const e = new Error(m); e.publico = true; e.codigo = c || 'VALIDACION'; return e; };
 function cacheFalsa() { const m = new Map(); return { get: (k) => (m.has(k) ? m.get(k) : null), put: (k, v) => { m.set(k, String(v)); }, remove: (k) => m.delete(k), m }; }
 
-test('versiones y paquete: script 3.1.45 idéntico a su TXT y, sin favores ni columnas por nombre, idéntico al 3.1.42', () => {
-  assert.match(gs, /APP_VERSION = '3\.1\.45'/); assert.match(gs, /APP_VERSION_NUM = 30145/);
-  assert.equal(gs, fs.readFileSync('servidor/Codigo_MiPedido_3.1.45.txt', 'utf8'));
+test('versiones y paquete: script 3.1.46 idéntico a su TXT y, sin favores ni columnas por nombre, idéntico al 3.1.42', () => {
+  assert.match(gs, /APP_VERSION = '3\.1\.46'/); assert.match(gs, /APP_VERSION_NUM = 30146/);
+  assert.equal(gs, fs.readFileSync('servidor/Codigo_MiPedido_3.1.46.txt', 'utf8'));
   assert.equal(require('./proteger-columnas-nombre.cjs').servidor(gs), fs.readFileSync('servidor/Codigo_MiPedido_3.1.42.txt', 'utf8'));
-  assert.match(fs.readFileSync('js/config.js', 'utf8'), /versionPantalla: '3\.1\.73'/);
+  assert.match(fs.readFileSync('js/config.js', 'utf8'), /versionPantalla: '3\.1\.74'/);
 });
 test('celular del usuario: columna, lista, guardado opcional que conserva el valor si no se envía', () => {
   assert.match(gs, /\['ultimo_acceso', 'd'\],\s*\n\s*\/\* 3\.1\.42 \*\/ \['celular', 't'\]\],/);

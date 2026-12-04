@@ -68,6 +68,7 @@ const BLOQUES=[
 ];
 module.exports.BLOQUES=BLOQUES;
 module.exports.servidor=function(src){
+ src=require('./proteger-favores-precio.cjs').servidor(src); // 3.1.46: primero se revierte precio, cancelación y cambio de motorizado
  assert.equal(src,fs.readFileSync('servidor/Codigo_MiPedido_3.1.45.txt','utf8'),'TXT 3.1.45 idéntico a Codigo.gs');
  for(const [nuevo,viejo] of BLOQUES){
   assert.equal(src.split(nuevo).length-1,1,'bloque 3.1.45 esperado una sola vez');

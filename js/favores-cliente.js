@@ -10,7 +10,7 @@
   'use strict';
 
   var UI = global.UI, DATOS = global.DATOS;
-  var nombre = 'Favores';
+  var nombre = 'Favores', whatsLocal = ''; // 3.1.74: WhatsApp del negocio para «llama al local»
 
   /* Sin consultas extra: se lee la configuración del menú que la página ya descarga (menuPublico).
      Por eso este archivo se carga ANTES de pedir.js; solo observa la respuesta, no la cambia. */
@@ -18,6 +18,7 @@
     c = c || {};
     if (c.favores_activo !== 'SI') return;
     nombre = c.favores_nombre || 'Favores';
+    whatsLocal = String(c.whatsapp || '');
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pintarEntrada); else pintarEntrada();
   }
   if (UI && DATOS && typeof DATOS.pedir === 'function') {
@@ -37,7 +38,7 @@
     caja.id = 'fav-entrada';
     caja.style.cssText = 'display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px auto;max-width:520px;padding:0 12px';
     caja.innerHTML = '<button type="button" class="btn" id="fav-pedir">🛵 ' + UI.esc(nombre) + ': pedir un mandado</button>' +
-      '<button type="button" class="btn secundario chico" id="fav-ver">Ver mi ' + UI.esc(nombre.toLowerCase()) + '</button>';
+      '<button type="button" class="btn secundario chico" id="fav-ver">Ver mi pedido de ' + UI.esc(nombre.toLowerCase()) + '</button>';
     ancla.parentNode.insertBefore(caja, ancla.nextSibling);
     document.getElementById('fav-pedir').addEventListener('click', pedir);
     document.getElementById('fav-ver').addEventListener('click', consultar);
@@ -82,8 +83,7 @@
     try {
       var r = await DATOS.pedir('favorCrear', datos, { guardar: true });
       var f = r.favor || {};
-      try { localStorage.setItem('mip-favor', JSON.stringify({ numero: f.numero, telefono: datos.telefono })); } catch (e) { /* sin memoria del navegador: igual funciona */ }
-      seguimiento = { numero: f.numero, telefono: datos.telefono, estado: f.estado || 'Recibido', favor: f };
+      recordar(f.numero, datos.telefono, f); // 3.1.74: hasta 5 favores a la vez
       pintarEstado(); programar();
       await UI.ventana({ icono: '✅', titulo: 'Recibido: ' + (f.numero || ''), texto: 'Guarda este número. Aquí verás cómo va y te avisaremos cuando cambie (mantén la página abierta).' });
     } catch (err) { UI.error('No se pudo enviar', err.message); }
@@ -91,10 +91,10 @@
 
   async function consultar() {
     var guardado = {};
-    try { guardado = JSON.parse(localStorage.getItem('mip-favor') || '{}') || {}; } catch (e) { guardado = {}; }
+    guardado = (lista()[0]) || {}; // 3.1.74: el último favor guardado
     var datos = null;
     var ok = await UI.ventana({
-      icono: '🔎', titulo: 'Ver mi ' + nombre.toLowerCase(),
+      icono: '🔎', titulo: 'Ver mi pedido de ' + nombre.toLowerCase(),
       html: campo('fv-num', 'Número (ej. FAV-0001)', ' maxlength="20" value="' + UI.esc(guardado.numero || '') + '"') +
         campo('fv-tel2', 'Tu celular', ' inputmode="tel" maxlength="20" value="' + UI.esc(guardado.telefono || '') + '"'),
       botones: [{ texto: 'Cancelar', valor: null, clase: 'secundario' }, { texto: 'Ver', valor: true, antes: function (v) {
@@ -107,11 +107,11 @@
       var r = await DATOS.pedir('favorConsultar', datos);
       if (!r.encontrado) return UI.error('No lo encontramos', 'Revisa el número y el celular.');
       var f = r.favor;
-      try { localStorage.setItem('mip-favor', JSON.stringify({ numero: f.numero, telefono: datos.telefono })); } catch (e) { /* sin memoria: igual funciona */ }
-      seguimiento = { numero: f.numero, telefono: datos.telefono, estado: f.estado, favor: f }; pintarEstado(); programar();
-      await UI.ventana({ icono: '🛵', titulo: f.numero + ' · ' + f.estado,
+      recordar(f.numero, datos.telefono, f); pintarEstado(); programar(); // 3.1.74
+      if (f.puede_responder) return responderPrecio(f.numero); // 3.1.74: si espera su respuesta, se le muestra el precio
+      await UI.ventana({ icono: '🛵', titulo: f.numero + ' · ' + etiqueta(f.estado),
         html: '<p>' + UI.esc(f.descripcion) + '</p>' +
-          (f.tarifa !== '' ? '<p>Precio del servicio: <b>' + UI.dinero(f.tarifa) + '</b>' + (f.costo_estimado !== '' ? '<br>Compra estimada: ' + UI.dinero(f.costo_estimado) : '') + '</p>' : '<p class="ayuda">El local aún no confirma el precio.</p>') +
+          (f.tarifa !== '' && f.estado !== 'Por confirmar' ? '<p>Precio del servicio: <b>' + UI.dinero(f.tarifa) + '</b>' + (f.costo_estimado !== '' ? '<br>Compra estimada: ' + UI.dinero(f.costo_estimado) : '') + '</p>' : '<p class="ayuda">El local aún no confirma el precio.</p>') +
           (f.motorizado ? '<p>🛵 Te lo lleva: <b>' + UI.esc(f.motorizado) + '</b>' + (f.motorizado_placa ? ' · placa ' + UI.esc(f.motorizado_placa) : '') + '</p>' : '') +
           (f.nota_local ? '<p class="ayuda">' + UI.esc(f.nota_local) + '</p>' : '') });
     } catch (err) { UI.error('No se pudo consultar', err.message); }
@@ -148,39 +148,80 @@
     });
   }
 
-  /* ===== 3.1.72: «Cómo va tu favor» — se actualiza solo cada 25 s mientras la página está abierta y el favor sigue abierto.
-     Avisa con timbre/voz según las preferencias de avisos del cliente (silencio = nada). ===== */
-  var PASOS = ['Recibido', 'Aceptado', 'Asignado', 'En camino', 'Entregado'], CERRADOS = ['Entregado', 'Rechazado', 'Cancelado'];
+  /* ===== 3.1.72: «Cómo va tu favor» — se actualiza solo cada 25 s mientras la página está abierta y hay favores abiertos.
+     Avisa con timbre/voz según las preferencias de avisos del cliente (silencio = nada).
+     3.1.74: hasta 5 favores a la vez (memoria «mip-favores»; el favor guardado antes en «mip-favor» se conserva), el cliente
+     acepta el precio («Sí, acepto» / «No, gracias») y puede «Solicitar cancelación», igual que en los pedidos de comida. ===== */
+  var PASOS = ['Recibido', 'Por confirmar', 'Aceptado', 'Asignado', 'En camino', 'Entregado'], CERRADOS = ['Entregado', 'Rechazado', 'Cancelado'], MAX = 5;
   /* 3.1.73: las frases usan el nombre que el negocio le dio al servicio (p. ej. «Tu pedido de mandados va en camino»). */
   function tuPedido() { return 'Tu pedido de ' + String(nombre || 'Favores').toLowerCase(); }
   function texto(estado) {
-    var t = { Aceptado: ' fue aceptado.', Asignado: ' ya tiene motorizado.', 'En camino': ' va en camino.', Entregado: ' fue entregado. Gracias.', Rechazado: ' no pudo ser aceptado. Revisa los detalles.', Cancelado: ' fue cancelado. Revisa los detalles.' }[estado];
+    var t = { 'Por confirmar': ' tiene precio. Tu precio está listo: revísalo y acéptalo.', Aceptado: ' fue aceptado.', Asignado: ' ya tiene motorizado.', 'En camino': ' va en camino.', Entregado: ' fue entregado. Gracias.', Rechazado: ' no pudo ser aceptado. Revisa los detalles.', Cancelado: ' fue cancelado. Revisa los detalles.' }[estado];
     return t ? tuPedido() + t : '';
   }
-  var seguimiento = null, reloj = null, consultando = false;
-  function guardado() { try { var g = JSON.parse(localStorage.getItem('mip-favor') || '{}') || {}; return g.numero && g.telefono ? g : null; } catch (e) { return null; } }
+  function etiqueta(e) { return e === 'Por confirmar' ? 'Precio por aceptar' : e; }
+  var segs = [], reloj = null, consultando = false, enMemoria = null; // segs: [{ numero, telefono, estado, favor }]
+  function lista() {
+    if (enMemoria) return enMemoria;
+    var l = [];
+    try { l = JSON.parse(localStorage.getItem('mip-favores') || '[]') || []; } catch (e) { l = []; }
+    try { var g = JSON.parse(localStorage.getItem('mip-favor') || '{}') || {}; if (g.numero && g.telefono && !l.some(function (x) { return x.numero === g.numero; })) l.push({ numero: g.numero, telefono: g.telefono }); } catch (e) { /* nada */ }
+    enMemoria = (Array.isArray(l) ? l : []).filter(function (x) { return x && x.numero && x.telefono; }).slice(0, MAX);
+    return enMemoria;
+  }
+  function guardarLista() {
+    var l = lista().slice(0, MAX);
+    try { localStorage.setItem('mip-favores', JSON.stringify(l)); if (l[0]) localStorage.setItem('mip-favor', JSON.stringify(l[0])); else localStorage.removeItem('mip-favor'); } catch (e) { /* sin memoria del navegador: sigue en esta página */ }
+  }
+  function recordar(numero, telefono, favor) {
+    if (!numero) return;
+    enMemoria = [{ numero: numero, telefono: telefono }].concat(lista().filter(function (x) { return x.numero !== numero; }));
+    var abiertos = enMemoria.filter(function (x) { var s = seg(x.numero); return !s || CERRADOS.indexOf(s.estado) < 0 || x.numero === numero; });
+    enMemoria = abiertos.concat(enMemoria.filter(function (x) { return abiertos.indexOf(x) < 0; })).slice(0, MAX); // si hay más de 5, se va primero uno cerrado
+    guardarLista();
+    var s = seg(numero);
+    if (!s) segs.push(s = { numero: numero, telefono: telefono, estado: '', favor: null });
+    if (favor) { s.favor = favor; s.estado = favor.estado || 'Recibido'; }
+    segs = enMemoria.map(function (x) { return seg(x.numero) || { numero: x.numero, telefono: x.telefono, estado: '', favor: null }; });
+  }
+  function olvidar(numero) {
+    enMemoria = lista().filter(function (x) { return x.numero !== numero; }); guardarLista();
+    segs = segs.filter(function (x) { return x.numero !== numero; });
+  }
+  function seg(numero) { return segs.filter(function (x) { return x.numero === numero; })[0]; }
+  function abiertos() { return segs.filter(function (x) { return CERRADOS.indexOf(x.estado) < 0; }); }
   async function seguir(avisar) {
-    if (!seguimiento) { var g = guardado(); if (!g) return; seguimiento = { numero: g.numero, telefono: g.telefono, estado: '', favor: null }; }
-    if (consultando) return;
+    if (!segs.length) segs = lista().map(function (x) { return { numero: x.numero, telefono: x.telefono, estado: '', favor: null }; });
+    if (!segs.length || consultando) return;
     consultando = true;
+    var precioListo = null;
     try {
-      var r = await DATOS.pedir('favorConsultar', { numero: seguimiento.numero, telefono: seguimiento.telefono });
-      if (!seguimiento) return;
-      if (!r || !r.encontrado) { if (!seguimiento.favor) { seguimiento = null; quitarEstado(); } return; }
-      var antes = seguimiento.estado, f = r.favor;
-      seguimiento.favor = f; seguimiento.estado = f.estado;
+      var pendientes = abiertos();
+      for (var k = 0; k < pendientes.length; k++) {
+        var s = pendientes[k];
+        try {
+          var r = await DATOS.pedir('favorConsultar', { numero: s.numero, telefono: s.telefono });
+          if (segs.indexOf(s) < 0) continue;
+          if (!r || !r.encontrado) { if (!s.favor) olvidar(s.numero); continue; }
+          var antes = s.estado, previo = s.favor, f = r.favor;
+          s.favor = f; s.estado = f.estado;
+          var nuevoPrecio = f.puede_responder && !(previo && previo.puede_responder && String(previo.tarifa) === String(f.tarifa));
+          if (nuevoPrecio && !precioListo) precioListo = s.numero;
+          if (avisar && antes && (antes !== f.estado || nuevoPrecio) && texto(f.estado)) avisoCliente(texto(f.estado));
+          else if (avisar && previo && previo.cancelacion === 'Pendiente' && f.cancelacion === 'Rechazada') avisoCliente(tuPedido() + ' sigue en curso: el local no aceptó la cancelación.');
+        } catch (e) { /* sin señal: se reintenta en el próximo ciclo */ }
+      }
       pintarEstado();
-      if (avisar && antes && antes !== f.estado && texto(f.estado)) avisoCliente(texto(f.estado));
-    } catch (e) { /* sin señal: se reintenta en el próximo ciclo */ }
-    finally { consultando = false; programar(); }
+    } finally { consultando = false; programar(); }
+    if (avisar && precioListo && !document.querySelector('.velo')) responderPrecio(precioListo);
   }
   function programar() {
     if (reloj) clearTimeout(reloj);
     reloj = null;
-    if (!seguimiento || CERRADOS.indexOf(seguimiento.estado) >= 0) return;
+    if (!abiertos().length) return;
     reloj = setTimeout(function () { reloj = null; if (document.visibilityState === 'visible') seguir(true); else programar(); }, 25000);
   }
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && seguimiento && !consultando && CERRADOS.indexOf(seguimiento.estado) < 0) seguir(true); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !consultando && abiertos().length) seguir(true); });
   function avisoCliente(texto) {
     UI.aviso('🛵 ' + texto, 'ok');
     var A = global.MIP_CLIENTE_AVISOS, MEM = global.APP_MEMORIA, m = A && A.modo ? A.modo() : 'sonido';
@@ -191,26 +232,82 @@
     if ((m === 'voz' || m === 'ambos') && global.MIP_VOZ) setTimeout(function () { global.MIP_VOZ.hablar(texto, { volumen: vol / 100, fallo: function () { if (m === 'voz') beep(); } }); }, m === 'ambos' ? 650 : 0);
     else if (m === 'voz') beep();
   }
+  /* «Precio del servicio»: como «Sí, acepto el importe» de los pedidos de comida. */
+  async function responderPrecio(numero) {
+    var s = seg(numero), f = s && s.favor;
+    if (!f || !f.puede_responder) return;
+    var r = await UI.ventana({ icono: '💵', titulo: 'Precio del servicio · ' + f.numero,
+      html: '<p style="font-size:1.25em;margin:4px 0">Precio del servicio: <b>' + UI.dinero(f.tarifa) + '</b></p>' +
+        (f.costo_estimado !== '' && f.costo_estimado != null ? '<p>Compra aproximada: ' + UI.dinero(f.costo_estimado) + '<br><small class="ayuda">Lo que se compra se paga según la factura.</small></p>' : '') +
+        (f.nota_local ? '<p class="ayuda">' + UI.esc(f.nota_local) + '</p>' : '') + '<p class="ayuda">No se hace ningún cobro automático.</p>',
+      botones: [{ texto: 'No, gracias', valor: 'no', clase: 'secundario' }, { texto: 'Sí, acepto', valor: 'si' }] });
+    if (r !== 'si' && r !== 'no') return;
+    try {
+      var res = await DATOS.pedir('favorResponder', { numero: s.numero, telefono: s.telefono, acepta: r === 'si', tarifa: f.tarifa }, { guardar: true });
+      if (res && res.favor) { s.favor = res.favor; s.estado = res.favor.estado; }
+      UI.aviso(r === 'si' ? 'Listo, aceptaste el precio. Te avisamos cuando salga el motorizado.' : 'Le avisamos al local. Puede enviarte otro precio.', 'ok');
+    } catch (err) { UI.error('No se registró tu respuesta', err.message || 'Intenta otra vez.'); }
+    pintarEstado(); programar();
+  }
+  async function solicitarCancelacion(numero) {
+    var s = seg(numero), f = s && s.favor, motivo = '';
+    if (!f) return;
+    var conMoto = f.estado === 'Asignado';
+    var ok = await UI.ventana({ icono: '🙋', titulo: 'Solicitar cancelación · ' + f.numero,
+      texto: conMoto ? 'Ya hay un motorizado asignado. El local revisará tu pedido y te responderá aquí.' : 'Todavía no sale nadie: se cancela de inmediato.',
+      html: '<div class="campo"><label for="fv-motivo">Motivo (opcional)</label><input class="entrada" id="fv-motivo" maxlength="200"></div>',
+      botones: [{ texto: 'Volver', valor: null, clase: 'secundario' }, { texto: conMoto ? 'Enviar solicitud' : 'Sí, cancelar', valor: true, antes: function (v) { motivo = v.querySelector('#fv-motivo').value.trim(); } }] });
+    if (!ok) return;
+    try {
+      var res = await DATOS.pedir('favorCancelarSolicitar', { numero: s.numero, telefono: s.telefono, motivo: motivo }, { guardar: true });
+      if (res && res.favor) { s.favor = res.favor; s.estado = res.favor.estado; }
+      UI.aviso(res && res.cancelado ? tuPedido() + ' fue cancelado.' : 'Solicitud enviada. El local la revisará.', 'ok');
+    } catch (err) {
+      if (err && err.codigo === 'EN_CAMINO') UI.error('Ya va en camino', 'Para cancelar, llama o escribe al local.');
+      else UI.error('No se pudo enviar', err.message || 'Intenta otra vez.');
+    }
+    pintarEstado(); programar();
+  }
   function quitarEstado() { var c = document.getElementById('fav-estado'); if (c) c.remove(); }
+  function tarjetaEstado(s, unico) {
+    var f = s.favor || { numero: s.numero, estado: s.estado || 'Recibido', tarifa: '', motorizado: '' };
+    var cerrado = CERRADOS.indexOf(f.estado) >= 0, malo = f.estado === 'Rechazado' || f.estado === 'Cancelado', i = PASOS.indexOf(f.estado), num = UI.esc(f.numero);
+    var pasos = f.flujo === 2 ? PASOS : PASOS.filter(function (p) { return p !== 'Por confirmar'; }); // script 3.1.45: sin el paso nuevo
+    i = pasos.indexOf(f.estado);
+    var extra = '';
+    if (f.puede_responder) extra += '<div class="banda" style="margin:8px 0;padding:10px">💵 Precio del servicio: <b>' + UI.dinero(f.tarifa) + '</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
+      '<button type="button" class="btn chico" data-fav-si="' + num + '">Sí, acepto</button><button type="button" class="btn secundario chico" data-fav-no="' + num + '">No, gracias</button></div></div>';
+    else if (f.estado === 'Por confirmar' && f.respuesta_cliente === 'No acepta') extra += '<p class="ayuda" style="margin:6px 0">No aceptaste el precio. Espera: el local puede enviarte otro.</p>';
+    if (f.cancelacion === 'Pendiente' && !cerrado) extra += '<p class="ayuda" style="margin:6px 0">🙋 Pediste cancelar. Espera la respuesta del local.</p>';
+    else if (f.cancelacion === 'Rechazada' && !cerrado) extra += '<p class="ayuda" style="margin:6px 0">El local no aceptó la cancelación: tu pedido sigue.</p>';
+    if (f.puede_cancelar) extra += '<button type="button" class="btn borde chico" style="margin-top:6px" data-fav-cancelar="' + num + '">Solicitar cancelación</button>';
+    else if (f.estado === 'En camino' && f.flujo === 2) extra += '<p class="ayuda" style="margin:6px 0">Ya va en camino. Para cancelar, llama al local.' + (whatsLocal ? ' <a href="https://wa.me/' + UI.esc(UI.digitos ? UI.digitos(whatsLocal) : whatsLocal.replace(/\D/g, '')) + '" target="_blank" rel="noopener">Escribir al local</a>' : '') + '</p>';
+    return '<div data-fav-num="' + num + '"' + (unico ? '' : ' style="border-top:1px solid var(--borde,#ddd);padding-top:8px;margin-top:8px"') + '>' +
+      '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>Cómo va ' + UI.esc(tuPedido().replace(/^Tu/, 'tu')) + ' · ' + num + '</b>' +
+      (cerrado ? '<button type="button" class="btn secundario chico" data-fav-ocultar="' + num + '">Ocultar</button>' : '') + '</div>' +
+      (malo ? '<p style="margin:10px 0">⛔ ' + UI.esc(texto(f.estado)) + '</p>' :
+        '<ol style="list-style:none;padding:0;margin:10px 0">' + pasos.map(function (p, k) {
+          var hecho = k <= i, ex = p === 'Aceptado' && f.tarifa !== '' && f.tarifa != null && f.estado !== 'Por confirmar' ? ' · ' + UI.dinero(f.tarifa) : p === 'Asignado' && f.motorizado ? ' · ' + UI.esc(f.motorizado) + (f.motorizado_placa ? ' (' + UI.esc(f.motorizado_placa) + ')' : '') : '';
+          return '<li style="display:flex;gap:10px;align-items:center;margin:6px 0;' + (hecho ? '' : 'opacity:.45') + '"><span aria-hidden="true">' + (hecho ? '🟢' : '⚪') + '</span><span' + (k === i ? ' style="font-weight:700"' : '') + '>' + UI.esc(etiqueta(p)) + ex + '</span></li>';
+        }).join('') + '</ol>') + extra +
+      (f.costo_estimado !== '' && f.costo_estimado != null && !f.puede_responder ? '<p class="ayuda" style="margin:0">Compra aproximada: ' + UI.dinero(f.costo_estimado) + '</p>' : '') +
+      (f.nota_local && !f.puede_responder ? '<p class="ayuda" style="margin:4px 0 0">' + UI.esc(f.nota_local) + '</p>' : '') +
+      (cerrado ? '' : '<p class="ayuda" style="margin:6px 0 0">Se actualiza solo. Mantén esta página abierta para recibir el aviso.</p>') + '</div>';
+  }
   function pintarEstado() {
     var entrada = document.getElementById('fav-entrada');
-    if (!entrada || !seguimiento) return;
+    if (!entrada) return;
+    if (!segs.length) { quitarEstado(); return; }
     var c = document.getElementById('fav-estado');
     if (!c) { c = document.createElement('div'); c.id = 'fav-estado'; c.className = 'tarjeta'; c.style.cssText = 'max-width:520px;margin:4px auto 12px;text-align:left'; entrada.parentNode.insertBefore(c, entrada.nextSibling); }
-    var f = seguimiento.favor || { numero: seguimiento.numero, estado: seguimiento.estado || 'Recibido', tarifa: '', motorizado: '' };
-    var cerrado = CERRADOS.indexOf(f.estado) >= 0, malo = f.estado === 'Rechazado' || f.estado === 'Cancelado', i = PASOS.indexOf(f.estado);
-    c.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>Cómo va ' + UI.esc(tuPedido().replace(/^Tu/, 'tu')) + ' · ' + UI.esc(f.numero) + '</b>' +
-      (cerrado ? '<button type="button" class="btn secundario chico" id="fav-ocultar">Ocultar</button>' : '') + '</div>' +
-      (malo ? '<p style="margin:10px 0">⛔ ' + UI.esc(texto(f.estado)) + '</p>' :
-        '<ol style="list-style:none;padding:0;margin:10px 0">' + PASOS.map(function (p, k) {
-          var hecho = k <= i, extra = p === 'Aceptado' && f.tarifa !== '' && f.tarifa != null ? ' · ' + UI.dinero(f.tarifa) : p === 'Asignado' && f.motorizado ? ' · ' + UI.esc(f.motorizado) + (f.motorizado_placa ? ' (' + UI.esc(f.motorizado_placa) + ')' : '') : '';
-          return '<li style="display:flex;gap:10px;align-items:center;margin:6px 0;' + (hecho ? '' : 'opacity:.45') + '"><span aria-hidden="true">' + (hecho ? '🟢' : '⚪') + '</span><span' + (k === i ? ' style="font-weight:700"' : '') + '>' + UI.esc(p) + extra + '</span></li>';
-        }).join('') + '</ol>') +
-      (f.costo_estimado !== '' && f.costo_estimado != null ? '<p class="ayuda" style="margin:0">Compra estimada: ' + UI.dinero(f.costo_estimado) + '</p>' : '') +
-      (f.nota_local ? '<p class="ayuda" style="margin:4px 0 0">' + UI.esc(f.nota_local) + '</p>' : '') +
-      (cerrado ? '' : '<p class="ayuda" style="margin:6px 0 0">Se actualiza solo. Mantén esta página abierta para recibir el aviso.</p>');
-    var o = document.getElementById('fav-ocultar');
-    if (o) o.addEventListener('click', function () { try { localStorage.removeItem('mip-favor'); } catch (e) { /* nada */ } seguimiento = null; if (reloj) clearTimeout(reloj); reloj = null; quitarEstado(); });
+    var ab = abiertos().length;
+    c.innerHTML = (segs.length > 1 ? '<h3 style="margin:0 0 6px">Mis pedidos de ' + UI.esc(String(nombre).toLowerCase()) + (ab ? ' (' + ab + ' en curso)' : '') + '</h3>' : '') +
+      segs.map(function (s) { return tarjetaEstado(s, segs.length === 1); }).join('');
+    var primero = c.querySelector('[data-fav-ocultar]'); if (primero) primero.id = 'fav-ocultar';
+    UI.$$('[data-fav-ocultar]', c).forEach(function (b) { b.addEventListener('click', function () { olvidar(b.getAttribute('data-fav-ocultar')); if (!segs.length) { if (reloj) clearTimeout(reloj); reloj = null; quitarEstado(); } else pintarEstado(); }); });
+    UI.$$('[data-fav-si]', c).forEach(function (b) { b.addEventListener('click', function () { responderPrecio(b.getAttribute('data-fav-si')); }); });
+    UI.$$('[data-fav-no]', c).forEach(function (b) { b.addEventListener('click', function () { responderPrecio(b.getAttribute('data-fav-no')); }); });
+    UI.$$('[data-fav-cancelar]', c).forEach(function (b) { b.addEventListener('click', function () { solicitarCancelacion(b.getAttribute('data-fav-cancelar')); }); });
   }
 
 })(window);
