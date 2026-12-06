@@ -180,6 +180,7 @@
   /* ---------------- Carga ---------------- */
   async function iniciar() {
     UI.tema();
+    if (!global.APP_CONFIG.configurada && global.APP_CONFIG.origenNegocio === 'falta-enlace') return bloqueo('Abre el enlace del negocio', 'Para pedir, abre el enlace o el código QR del restaurante. Después queda guardado en este teléfono.'); /* 3.1.75 */
     if (!global.APP_CONFIG.configurada) return bloqueo('Muy pronto', 'Este negocio aún está preparando sus pedidos en línea.');
     try {
       M = await DATOS.pedir('menuPublico', {});

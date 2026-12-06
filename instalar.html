@@ -1,41 +1,134 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-tema="oscuro">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1F1B16">
+  <meta name="theme-color" content="#141210">
   <meta name="robots" content="noindex">
-  <title>Instalación del sistema</title>
+  <title>Instalar negocio nuevo</title>
   <link rel="icon" href="iconos/icono-192.png" type="image/png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
   <link rel="stylesheet" href="css/app.css">
+  <style>
+    /* 3.1.75: instalador de negocios premium (oscuro + naranja de la marca). Todo vive en esta página. */
+    .ins { --i-fondo:#141210; --i-caja:#1E1B18; --i-borde:#35302A; --i-texto:#F5EFE8; --i-suave:#B8AD9F; --i-acento:#E4572E; --i-oro:#E8A317; --i-ok:#4CC27C; --i-mal:#F07171;
+      min-height:100vh; background:var(--i-fondo); color:var(--i-texto); padding:20px 14px 60px; font-family:'Plus Jakarta Sans',system-ui,sans-serif; }
+    .ins * { box-sizing:border-box; }
+    .ins-cuerpo { max-width:560px; margin:0 auto; }
+    .ins-cab { text-align:center; margin:6px 0 18px; }
+    .ins-logo { font-size:46px; line-height:1; }
+    .ins-cab h1 { font-size:26px; margin:8px 0 4px; letter-spacing:-.02em; }
+    .ins-cab p { color:var(--i-suave); margin:0; font-size:15px; }
+    .ins-tarjeta { background:var(--i-caja); border:1px solid var(--i-borde); border-radius:20px; padding:18px; margin-bottom:14px; box-shadow:0 10px 30px rgba(0,0,0,.25); }
+    .ins-tarjeta h2 { display:flex; align-items:center; gap:10px; font-size:18px; margin:0 0 12px; }
+    .ins-n { display:inline-grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--i-acento); color:#fff; font-size:14px; font-weight:800; flex:none; }
+    .ins label { display:block; font-size:13px; color:var(--i-suave); margin:12px 0 5px; font-weight:600; }
+    .ins-in { width:100%; background:var(--i-fondo); color:var(--i-texto); border:1.5px solid var(--i-borde); border-radius:12px; padding:12px 13px; font:inherit; font-size:16px; outline:none; transition:border-color .2s; }
+    .ins-in:focus { border-color:var(--i-oro); }
+    .ins-in.bien { border-color:var(--i-ok); } .ins-in.mal { border-color:var(--i-mal); }
+    .ins-clave { position:relative; } .ins-clave .ins-in { padding-right:52px; }
+    .ins-ojo { position:absolute; right:6px; top:50%; transform:translateY(-50%); background:none; border:0; color:var(--i-suave); font-size:20px; padding:8px; cursor:pointer; }
+    .ins-msg { font-size:13px; margin-top:6px; min-height:0; line-height:1.4; }
+    .ins-msg.bien { color:var(--i-ok); } .ins-msg.mal { color:var(--i-mal); } .ins-msg.aviso { color:var(--i-oro); } .ins-msg.espera { color:var(--i-suave); }
+    .ins-msg:empty { display:none; }
+    .ins-nota { color:var(--i-suave); font-size:13px; margin:14px 0 0; }
+    .ins-btn { display:block; width:100%; margin-top:16px; border:0; border-radius:14px; padding:15px; font:inherit; font-size:17px; font-weight:800; color:#fff; background:linear-gradient(135deg,var(--i-acento),#C9431E); cursor:pointer; text-align:center; text-decoration:none; }
+    .ins-btn[disabled] { opacity:.45; cursor:not-allowed; }
+    .ins-btn.borde { background:none; border:1.5px solid var(--i-borde); color:var(--i-texto); font-weight:700; font-size:15px; padding:12px; }
+    .ins-guia summary { cursor:pointer; color:var(--i-oro); font-size:14px; font-weight:700; margin-top:12px; }
+    .ins-guia ol { margin:10px 0 0; padding-left:20px; color:var(--i-suave); font-size:14px; line-height:1.6; }
+    .ins-guia b { color:var(--i-texto); }
+    .ins-barra { height:12px; background:var(--i-borde); border-radius:10px; overflow:hidden; margin:6px 0 8px; }
+    .ins-barra i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--i-acento),var(--i-oro)); transition:width .6s ease; }
+    .ins-pasos { list-style:none; margin:12px 0 0; padding:0; font-size:15px; line-height:1.9; }
+    .ins-listo { text-align:center; }
+    .ins-listo .fiesta { font-size:54px; }
+    .ins-qrs { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+    .ins-qr { background:#fff; color:#1F1B16; border-radius:16px; padding:10px 8px; text-align:center; }
+    .ins-qr b { display:block; font-size:15px; }
+    .ins-qr img { width:100%; max-width:150px; aspect-ratio:1; display:block; margin:6px auto; }
+    .ins-qr small { display:block; color:#7A6F63; font-size:12px; }
+    .ins-qr button { margin-top:6px; border:1px solid #E9E1D6; background:#FBF7F2; border-radius:10px; padding:7px 10px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+    .ins-oculto { display:none !important; }
+    @media (max-width:340px) { .ins-qrs { grid-template-columns:1fr; } }
+  </style>
 </head>
 <body>
-  <main class="ingreso">
-    <div class="ingreso-caja" style="max-width:560px">
-      <div class="marca-logo" aria-hidden="true">⚙️</div>
-      <h1>Instalación del sistema</h1>
-      <p class="subtitulo">Se hace una sola vez por negocio. Revisa cada paso y crea las hojas solas.</p>
+  <main class="ins">
+    <div class="ins-cuerpo">
+      <header class="ins-cab">
+        <div class="ins-logo" aria-hidden="true">🍔</div>
+        <h1>Instalar negocio nuevo</h1>
+        <p>Se hace una sola vez por negocio. Tarda 1 o 2 minutos.</p>
+      </header>
 
-      <section class="tarjeta" style="margin-bottom:14px">
-        <h2 style="margin:0 0 4px;font-size:18px">Diagnóstico</h2>
-        <p class="subtitulo" style="text-align:left;margin-bottom:12px">Cada punto cambia de «pendiente» a «correcto».</p>
-        <div class="estado-lista" id="diagnostico"></div>
-        <div class="acciones"><button class="btn secundario" id="btn-verificar" type="button">↻ Verificar de nuevo</button></div>
+      <section class="ins-tarjeta" id="paso-licencia">
+        <h2><span class="ins-n">1</span> Licencia</h2>
+        <label for="in-lic">Código de licencia (obligatorio · lo creas en tu panel IASYN)</label>
+        <input class="ins-in" id="in-lic" placeholder="IAS-261206-7K2PQ" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <div class="ins-msg" id="msg-lic"></div>
       </section>
 
-      <form class="tarjeta" id="form-instalar" autocomplete="off" hidden>
-        <h2 style="margin:0 0 12px;font-size:18px">Datos del negocio y del dueño</h2>
-        <div class="campo"><label for="in-negocio">Nombre del negocio</label><input class="entrada" id="in-negocio" name="negocio_nombre" maxlength="80" placeholder="Ej. Pollos El Norte"></div>
-        <div class="campo"><label for="in-nombre">Nombre del dueño</label><input class="entrada" id="in-nombre" name="nombre" maxlength="80"></div>
-        <div class="campo"><label for="in-usuario">Usuario del dueño</label><input class="entrada" id="in-usuario" name="usuario" autocapitalize="none" spellcheck="false" maxlength="30"><span class="ayuda">3 a 30 letras o números, sin espacios.</span></div>
-        <div class="fila-campos">
-          <div class="campo"><label for="in-clave">Clave</label><input class="entrada" id="in-clave" name="clave" type="password" autocomplete="new-password" minlength="6"></div>
-          <div class="campo"><label for="in-clave2">Repetir clave</label><input class="entrada" id="in-clave2" name="clave2" type="password" autocomplete="new-password" minlength="6"></div>
-        </div>
-        <p class="ayuda" style="margin-top:-4px">Se crearán 18 hojas con su formato, 5 locales (Local 1 a Local 5, se renombran después) y el usuario dueño. La licencia queda activa por 1 año.</p>
-        <button class="btn bloque" type="submit">Instalar ahora</button>
+      <section class="ins-tarjeta" id="paso-exec">
+        <h2><span class="ins-n">2</span> Dirección de la hoja del negocio</h2>
+        <label for="in-exec">Dirección /exec (sale al tocar «Implementar»)</label>
+        <input class="ins-in" id="in-exec" name="exec-negocio-nuevo" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="none" spellcheck="false" data-lpignore="true">
+        <div class="ins-msg" id="msg-exec"></div>
+        <details class="ins-guia">
+          <summary>¿Dónde saco esa dirección?</summary>
+          <ol>
+            <li>En el Drive del negocio abre su hoja (copia del <b>MIPEDIDO-MAESTRO</b>).</li>
+            <li><b>Extensiones › Apps Script</b>.</li>
+            <li>Arriba a la derecha: <b>Implementar › Nueva implementación</b>.</li>
+            <li>Tipo: <b>Aplicación web</b>. Ejecutar como: <b>Yo</b>. Quién tiene acceso: <b>Cualquiera</b>.</li>
+            <li>Toca <b>Implementar</b>, acepta los permisos con la cuenta del negocio.</li>
+            <li>Copia la <b>URL de la aplicación web</b> (termina en /exec) y pégala aquí.</li>
+          </ol>
+        </details>
+      </section>
+
+      <form class="ins-tarjeta" id="form-instalar" autocomplete="off">
+        <h2><span class="ins-n">3</span> Datos del negocio y del dueño</h2>
+        <label for="in-negocio">Nombre del negocio</label>
+        <input class="ins-in" id="in-negocio" name="negocio_nombre" maxlength="80" placeholder="Ej. Pollos Juan">
+        <div class="ins-msg" id="msg-negocio"></div>
+        <label for="in-codigo">Código corto (va en los QR)</label>
+        <input class="ins-in" id="in-codigo" name="codigo" maxlength="40" placeholder="pollosjuan" autocapitalize="none" spellcheck="false">
+        <div class="ins-msg" id="msg-codigo"></div>
+        <label for="in-nombre">Nombre del dueño</label>
+        <input class="ins-in" id="in-nombre" name="nombre" maxlength="80" placeholder="Ej. Juan Pérez">
+        <div class="ins-msg" id="msg-nombre"></div>
+        <label for="in-usuario">Usuario del dueño (para entrar)</label>
+        <input class="ins-in" id="in-usuario" name="usuario" maxlength="30" placeholder="juan" autocapitalize="none" spellcheck="false">
+        <div class="ins-msg" id="msg-usuario"></div>
+        <label for="in-clave">Clave del dueño</label>
+        <div class="ins-clave"><input class="ins-in" id="in-clave" name="clave" type="password" autocomplete="new-password" maxlength="80"><button class="ins-ojo" type="button" data-ojo="in-clave" aria-label="Ver u ocultar la clave">👁</button></div>
+        <div class="ins-msg" id="msg-clave"></div>
+        <label for="in-clave2">Repite la clave</label>
+        <div class="ins-clave"><input class="ins-in" id="in-clave2" name="clave2" type="password" autocomplete="new-password" maxlength="80"><button class="ins-ojo" type="button" data-ojo="in-clave2" aria-label="Ver u ocultar la clave">👁</button></div>
+        <div class="ins-msg" id="msg-clave2"></div>
+        <p class="ins-nota">Se crean las hojas del sistema, 5 locales (Local 1 a Local 5, se renombran después) y el usuario dueño.</p>
+        <button class="ins-btn" type="submit" id="btn-instalar" disabled>Instalar</button>
       </form>
+
+      <section class="ins-tarjeta ins-oculto" id="avance" aria-live="polite">
+        <h2>⏳ Instalando…</h2>
+        <div class="ins-barra"><i id="barra"></i></div>
+        <div class="ins-msg espera" id="msg-avance">Preparando…</div>
+        <ul class="ins-pasos" id="pasos"></ul>
+      </section>
+
+      <section class="ins-tarjeta ins-listo ins-oculto" id="listo">
+        <div class="fiesta" aria-hidden="true">🎉</div>
+        <h2 style="justify-content:center" id="listo-titulo">¡Listo!</h2>
+        <p class="ins-nota" style="margin-top:0">Manda cada QR a quien corresponde. Cada uno instala su app desde ahí.</p>
+        <div class="ins-qrs" id="qrs"></div>
+        <div class="ins-msg aviso" id="msg-listo"></div>
+        <a class="ins-btn" id="btn-whatsapp" href="#" target="_blank" rel="noopener">📲 Enviar los 4 enlaces por WhatsApp</a>
+        <a class="ins-btn borde" id="btn-entrar" href="./">Entrar como dueño</a>
+      </section>
+
+      <section class="ins-tarjeta ins-oculto" id="diagnostico"></section>
     </div>
   </main>
   <script src="js/config.js"></script>

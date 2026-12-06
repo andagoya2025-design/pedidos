@@ -20,6 +20,7 @@
   if (perfil === 'admin' && /\/caja(\.html)?\/?$/.test(global.location.pathname)) perfil = 'caja'; /* 3.1.68: la app Caja guarda su propia sesión, separada de la del administrador */
   var CLAVE_MEMORIA = perfil === 'admin' ? 'app_memoria_v1' : 'mipedido_'+perfil+'_v2';
   if(perfil==='cliente') { try { if(!global.localStorage.getItem(CLAVE_MEMORIA)){var anterior=JSON.parse(global.localStorage.getItem('app_memoria_v1')||'{}');var copia={};Object.keys(anterior).filter(function(k){return /^(mis_pedidos|ultimo_carrito|tema)$/.test(k);}).forEach(function(k){copia[k]=anterior[k];});global.localStorage.setItem(CLAVE_MEMORIA,JSON.stringify(copia));} }catch(e){} }
+  if (global.APP_CONFIG && global.APP_CONFIG.memoria) CLAVE_MEMORIA += global.APP_CONFIG.memoria; /* 3.1.75: negocio del enlace = sesión aparte (no toca la del negocio de siempre) */
   var MEMORIA = {
     _todo: function () {
       try { return JSON.parse(global.localStorage.getItem(CLAVE_MEMORIA) || '{}') || {}; } catch (e) { return {}; }

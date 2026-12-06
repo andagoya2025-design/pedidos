@@ -15,7 +15,7 @@ function fixture(n,mode='SI'){
  const q={...fn.importesCreacion_(cot.subtotal,3,0,0,.5,menu.config),subtotal:cot.subtotal,envio:3,descuento:0,premio:0,propina:.5,detalle:cot.detalleFilas};q.firma=JSON.stringify([q.detalle,q.subtotal,q.envio,q.descuento,q.premio,q.propina,q.iva,q.total]);
  return {menu,items,q};
 }
-require('./proteger-revision-inicial.cjs')(require('./proteger-entrega-clara.cjs').pedir(require('./proteger-listo.cjs').pedir(source)));
+require('./proteger-revision-inicial.cjs')(require('./proteger-entrega-clara.cjs').pedir(require('./proteger-listo.cjs').pedir(require('./proteger-instalador-pantalla.cjs').revertir('js/pedir.js',source)))); // 3.1.75: primero el aviso «Abre el enlace»
 let patched=source;
 let boot=patched.indexOf("  document.addEventListener('DOMContentLoaded', function () {");assert.ok(boot>0);
 patched=patched.slice(0,boot)+String.raw`

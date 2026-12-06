@@ -109,6 +109,8 @@ jobs:
         run: node tests/navegador-favores-entrega.cjs
       - name: Favores 3.1.46 (precio que acepta el cliente, cancelación, cambiar motorizado, varios favores)
         run: node tests/navegador-favores-precio.cjs
+      - name: Instalador de negocios y pantalla única 3.1.75 (lento sin «Error», 4 QR, negocio de siempre intacto)
+        run: node tests/navegador-instalador.cjs
       - name: Capturas antes y después
         if: always()
         uses: actions/upload-artifact@v4

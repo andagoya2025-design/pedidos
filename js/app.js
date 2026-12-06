@@ -272,6 +272,9 @@
     var marcaGuardada = MEM.leer('marca');
     if (marcaGuardada) UI.aplicarMarca(marcaGuardada);
 
+    if (!global.APP_CONFIG.configurada && global.APP_CONFIG.origenNegocio === 'falta-enlace') { /* 3.1.75: pantalla única sin enlace del negocio */
+      return pantallaBloqueada('Abre el enlace de tu negocio', 'Esta app se abre una vez con el enlace o el código QR que te dio tu negocio. Después queda guardada en este teléfono.');
+    }
     if (!global.APP_CONFIG.configurada) {
       return pantallaBloqueada('Instalación sin configurar', 'Falta la dirección del servidor de este negocio en js/config.js. Ningún dato se envió a ningún lado.', ['Ir al instalador', 'instalar.html']);
     }

@@ -195,6 +195,7 @@ const BLOQUES={
 };
 module.exports.BLOQUES=BLOQUES;
 module.exports.revertir=function(archivo,contenido){
+ contenido=require('./proteger-instalador-pantalla.cjs').revertir(archivo,contenido); // 3.1.75: primero el instalador de negocios y la pantalla única
  if(!BLOQUES[archivo])return contenido;
  let t=Buffer.isBuffer(contenido)?contenido.toString('utf8'):contenido;
  for(const [nuevo,viejo] of BLOQUES[archivo]){assert.equal(t.split(nuevo).length-1,1,archivo+': bloque 3.1.74 esperado una sola vez');t=t.replace(nuevo,()=>viejo);}
