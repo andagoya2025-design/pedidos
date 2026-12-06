@@ -38,7 +38,8 @@ async function nuevo(browser, device) {
       llamadas.push({ exec: sinQ, accion: c.accion, c });
       const ok = (b) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(b) });
       if (sinQ === TIENDA) {
-        if (c.accion === 'validarLicencia') return ok({ ok: true, producto: 'MiPedido', producto_tipo: 'negocio', cliente: 'Pollos Juan', vence: '2027-12-06', instalada: false });
+        if (c.accion === 'validarLicencia' && c.codigo === 'IAS-261206-CLIN1') return ok({ ok: true, producto: 'IASYN Médico', producto_tipo: 'clinica', cliente: 'Consultorio', vence: '2027-12-06', instalada: false });
+        if (c.accion === 'validarLicencia') return ok({ ok: true, producto: 'MiPedido', producto_tipo: 'pedidos', cliente: 'Pollos Juan', vence: '2027-12-06', instalada: false });
         if (c.accion === 'amarrarLicencia') return ok({ ok: true });
         return ok({ ok: false, mensaje: 'acción no prevista' });
       }
@@ -113,6 +114,9 @@ async function sinLicencia(browser, device, etiqueta) {
   await page.fill('#in-clave', 'clave123'); await page.fill('#in-clave2', 'clave123'); await page.locator('#in-clave2').blur();
   await page.waitForTimeout(300);
   assert.ok(await page.isDisabled('#btn-instalar'), etiqueta + ': sin licencia NO se puede instalar');
+  await page.fill('#in-lic', 'IAS-261206-CLIN1');
+  await page.waitForFunction(() => /otro producto \(IASYN Médico\)/.test(document.querySelector('#msg-lic').textContent));
+  assert.ok(await page.isDisabled('#btn-instalar'), etiqueta + ': licencia de clínica NO instala MiPedido');
   await page.evaluate(() => document.querySelector('#form-instalar').requestSubmit());
   await page.waitForTimeout(300);
   assert.equal(llamadas.filter((x) => x.accion === 'instalar').length, 0, etiqueta + ': ni forzando el formulario');

@@ -68,6 +68,7 @@
       return msg('lic', 'aviso', 'La tienda IASYN no respondió. Vuelvo a intentar sola en unos segundos; sin licencia revisada no se instala.');
     }
     if (r.ok !== true) { marcar('lic', 'mal'); estadoLic.resultado = 'mal'; return msg('lic', 'mal', '❌ ' + (r.mensaje || 'Licencia no válida.') + ' Revísala en tu panel › 🔑 Licencias.'); }
+    if (r.producto_tipo && r.producto_tipo !== 'pedidos') { marcar('lic', 'mal'); estadoLic.resultado = 'otro'; return msg('lic', 'mal', '⛔ Esta licencia es de otro producto (' + (r.producto || r.producto_tipo) + '). Crea una de MiPedido en tu panel › 🔑 Licencias.'); }
     if (r.instalada === true) { marcar('lic', 'mal'); estadoLic.resultado = 'instalada'; return msg('lic', 'mal', '⛔ Esta licencia ya está instalada en otro negocio. Usa otra, o en tu panel toca «♻ Liberar instalación».'); }
     if (r.color === 'rojo' || r.estado === 'cerrada') { marcar('lic', 'mal'); estadoLic.resultado = 'cerrada'; return msg('lic', 'mal', '⛔ Esta licencia está cerrada o vencida. Renuévala en tu panel.'); }
     estadoLic.resultado = 'bien';

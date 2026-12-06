@@ -66,8 +66,8 @@ test('fuera de los bloques de Favores 3.1.72, todo el sitio es idéntico a la pa
  for(const f of Object.keys(ANTES))assert.equal(createHash('sha256').update(P.revertir(f,fs.readFileSync(f))).digest('hex'),ANTES[f],f+' cambió fuera de lo autorizado');
 });
 test('versiones nuevas: pantalla 3.1.74, caché nueva y driver.html carga Favores al final',()=>{
- assert.match(fs.readFileSync('js/config.js','utf8'),/versionPantalla: '3\.1\.75'/);
- assert.match(fs.readFileSync('sw.js','utf8'),/var VERSION = 'app-3\.1\.90-instalador-negocios';/);
+ assert.match(fs.readFileSync('js/config.js','utf8'),/versionPantalla: '3\.1\.76'/);
+ assert.match(fs.readFileSync('sw.js','utf8'),/var VERSION = 'app-3\.1\.91-licencia-producto';/);
  const d=fs.readFileSync('driver.html','utf8');assert.ok(d.indexOf('js/favores.js')>d.indexOf('js/motorizados.js'),'después de motorizados.js');
 });
 test('los módulos de Favores solo observan respuestas: sin consultas nuevas al servidor salvo acciones del usuario y el seguimiento de un favor guardado',()=>{

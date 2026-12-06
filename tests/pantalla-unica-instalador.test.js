@@ -21,7 +21,7 @@ function cargar(host, search, ls, ss) {
 test('negocio de siempre (github.io, sin enlace): la misma dirección de antes, sin sesión aparte', () => {
   const c = cargar('andagoya2025-design.github.io', '').APP_CONFIG;
   assert.equal(c.url, FIJA); assert.equal(c.configurada, true); assert.equal(c.origenNegocio, 'fijo'); assert.equal(c.memoria, ''); assert.equal(c.pantallaUnica, false);
-  assert.equal(c.versionPantalla, '3.1.75'); assert.equal(c.versionScriptMinima, 30129, 'funciona con scripts viejos');
+  assert.equal(c.versionPantalla, '3.1.76'); assert.equal(c.versionScriptMinima, 30129, 'funciona con scripts viejos');
 });
 
 test('github.io con ?x: solo esa pestaña usa el negocio nuevo; las apps instaladas (localStorage) no cambian', () => {
@@ -85,6 +85,7 @@ test('instalador: licencia de la tienda, /exec revisada, sin «Error» si tarda,
   assert.ok(s.includes("function habilitar() { $('#btn-instalar').disabled = !(estadoLic.resultado === 'bien' && estadoExec.ok && revisarDatos(false)); }"), 'licencia OBLIGATORIA');
   assert.ok(s.includes("if (estadoLic.resultado !== 'bien') return UI.aviso("), 'tampoco por el formulario');
   assert.ok(s.includes("estadoLic.resultado = 'instalada'") && s.includes("estadoLic.resultado = 'cerrada'"), 'licencia ya usada o cerrada: no instala');
+  assert.ok(s.includes("if (r.producto_tipo && r.producto_tipo !== 'pedidos')"), 'solo licencias de MiPedido (no de clínica, tarjeta ni asistente)');
   assert.ok(!/AKfycbzI4P/.test(s + h), 'la dirección del negocio real no está en el instalador');
   assert.doesNotMatch(s + h, /demo/i);
   assert.ok(!s.includes("UI.tema('oscuro')"), 'no cambia el tema guardado de la app');
