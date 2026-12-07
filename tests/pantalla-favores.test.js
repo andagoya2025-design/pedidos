@@ -103,7 +103,7 @@ const TOCADOS={
 };
 const NUEVOS=["js/favores-cliente.js", "js/favores.js"];
 test('fuera de las líneas de Favores, todo el sitio es idéntico a la pantalla 3.1.70',()=>{
- const lista=JSON.parse(fs.readFileSync('paquete-archivos.json','utf8')).archivos;
+ const lista=JSON.parse(fs.readFileSync('paquete-archivos.json','utf8')).archivos.filter(f=>require('./proteger-licencia-pantalla.cjs').NUEVOS.indexOf(f)<0); // 3.1.77: js/licencia.js es nuevo (su propia prueba)
  assert.deepEqual(lista.filter(f=>!(f in ANTES)).sort(),NUEVOS.slice().sort(),'solo se agregan los dos archivos de Favores');
  for(const f of Object.keys(ANTES)){
   let t=require('./proteger-favores-entrega-pantalla.cjs').revertir(f,fs.readFileSync(f)); // en bytes; 3.1.72: primero se revierte la entrega 1 y 2

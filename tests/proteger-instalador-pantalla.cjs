@@ -13,7 +13,7 @@ const BLOQUES={
    "\n  global.APP_CONFIG = Object.freeze({\n"
   ],
   [
-   "  global.APP_CONFIG = Object.freeze({\n    url: valida(URL_FINAL) ? String(URL_FINAL).trim() : '',\n    configurada: valida(URL_FINAL),\n    negocio: negocio.n, // código corto del negocio (solo para mostrar y armar enlaces)\n    origenNegocio: negocio.url ? negocio.origen : (negocio.unica ? 'falta-enlace' : 'fijo'),\n    pantallaUnica: !!negocio.unica, // este sitio es la pantalla única (recuerda el negocio en el teléfono)\n    memoria: negocio.url && negocio.url !== String(URL_SCRIPT).trim() ? '__' + String(negocio.url).replace(/^.*\\/s\\//, '').slice(0, 16) : '', // sesión aparte por negocio\n    versionPantalla: '3.1.76',\n    versionScriptMinima: 30129, // compatibilidad comercial; GPS por lote requiere 30132\n",
+   "  global.APP_CONFIG = Object.freeze({\n    url: valida(URL_FINAL) ? String(URL_FINAL).trim() : '',\n    configurada: valida(URL_FINAL),\n    negocio: negocio.n, // código corto del negocio (solo para mostrar y armar enlaces)\n    origenNegocio: negocio.url ? negocio.origen : (negocio.unica ? 'falta-enlace' : 'fijo'),\n    pantallaUnica: !!negocio.unica, // este sitio es la pantalla única (recuerda el negocio en el teléfono)\n    memoria: negocio.url && negocio.url !== String(URL_SCRIPT).trim() ? '__' + String(negocio.url).replace(/^.*\\/s\\//, '').slice(0, 16) : '', // sesión aparte por negocio\n    versionPantalla: '3.1.77',\n    versionScriptMinima: 30129, // compatibilidad comercial; GPS por lote requiere 30132\n",
    "  global.APP_CONFIG = Object.freeze({\n    url: valida(URL_SCRIPT) ? String(URL_SCRIPT).trim() : '',\n    configurada: valida(URL_SCRIPT),\n    versionPantalla: '3.1.74',\n    versionScriptMinima: 30129, // compatibilidad comercial; GPS por lote requiere 30132\n"
   ]
  ],
@@ -37,7 +37,7 @@ const BLOQUES={
  ],
  "sw.js": [
   [
-   " */\nvar VERSION = 'app-3.1.91-licencia-producto';\nvar FOTOS = 'fotos-1';      // 3.1: fotos de platos (sobrevive a las actualizaciones)\n",
+   " */\nvar VERSION = 'app-3.1.92-licencia-al-usar';\nvar FOTOS = 'fotos-1';      // 3.1: fotos de platos (sobrevive a las actualizaciones)\n",
    " */\nvar VERSION = 'app-3.1.89-favores-precio';\nvar FOTOS = 'fotos-1';      // 3.1: fotos de platos (sobrevive a las actualizaciones)\n"
   ]
  ],
@@ -56,6 +56,7 @@ const BLOQUES={
 };
 module.exports.BLOQUES=BLOQUES;
 module.exports.revertir=function(archivo,contenido){
+ contenido=require('./proteger-licencia-pantalla.cjs').revertir(archivo,contenido); // 3.1.77: primero la licencia al usar
  if(!BLOQUES[archivo])return contenido;
  let t=Buffer.isBuffer(contenido)?contenido.toString('utf8'):contenido;
  for(const [nuevo,viejo] of BLOQUES[archivo]){assert.equal(t.split(nuevo).length-1,1,archivo+': bloque 3.1.75 esperado una sola vez');t=t.replace(nuevo,()=>viejo);}

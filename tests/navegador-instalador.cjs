@@ -19,7 +19,7 @@ const SITIOS = { 'https://andagoya2025-design.github.io/pedidos/': 'github', 'ht
 
 async function nuevo(browser, device) {
   const ctx = await browser.newContext({ ...device, serviceWorkers: 'block' });
-  const page = await ctx.newPage(), errores = [], llamadas = [];
+  const page = await ctx.newPage(), errores = [], llamadas = [], licencias = []; // 3.1.77: consultas de licencia a la tienda
   page.on('pageerror', (e) => errores.push(e.message));
   const hojas = ['configuracion', 'locales', 'pedidos', 'usuarios', 'favores'].map((n) => ({ nombre: n, existe: false }));
   const estado = { [NUEVA]: false };
@@ -35,6 +35,7 @@ async function nuevo(browser, device) {
     }
     if (/^https:\/\/script\.google\.com\//.test(url)) {
       let c = {}; try { c = JSON.parse(req.postData() || '{}'); } catch (e) {}
+      if (sinQ === TIENDA && req.method() === 'GET' && new URL(url).searchParams.get('accion') === 'licencia') { licencias.push(new URL(url).searchParams.get('exec')); return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ ok: false, estado: 'no_existe' }) }); } // 3.1.77: la licencia se pregunta a la tienda (aparte de los datos del negocio)
       llamadas.push({ exec: sinQ, accion: c.accion, c });
       const ok = (b) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(b) });
       if (sinQ === TIENDA) {
@@ -55,7 +56,7 @@ async function nuevo(browser, device) {
     }
     return r.abort(); // fuentes, QR externos: nada sale a internet
   });
-  return { ctx, page, errores, llamadas };
+  return { ctx, page, errores, llamadas, licencias };
 }
 
 async function instalador(browser, device, etiqueta) {
@@ -124,7 +125,7 @@ async function sinLicencia(browser, device, etiqueta) {
 }
 
 async function pantallaUnica(browser, device, etiqueta) {
-  const { ctx, page, errores, llamadas } = await nuevo(browser, device);
+  const { ctx, page, errores, llamadas, licencias } = await nuevo(browser, device);
   page.setDefaultTimeout(20000);
   // 1) Pantalla única sin enlace: no habla con ninguna hoja.
   await page.goto('https://pedidos.iasyndigital.fyi/pedir.html');
@@ -141,6 +142,7 @@ async function pantallaUnica(browser, device, etiqueta) {
   assert.equal(await p2.evaluate(() => window.APP_CONFIG.url), NUEVA, 'otra vez sin enlace: lo recuerda');
   await p2.waitForTimeout(500);
   assert.ok(llamadas.length > 0 && llamadas.every((x) => x.exec === NUEVA), etiqueta + ': solo su hoja');
+  assert.ok(licencias.length > 0 && licencias.every((x) => x === NUEVA), etiqueta + ': la licencia se pregunta con SU /exec'); // 3.1.77
   // 3) github.io: el negocio de siempre no cambia; el enlace solo vale en esa pestaña y con sesión aparte.
   const g = await page.context().newPage();
   await g.goto('https://andagoya2025-design.github.io/pedidos/?x=' + ID_NUEVA);

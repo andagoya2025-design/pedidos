@@ -157,6 +157,8 @@ jobs:
 
       - name: Revisión inicial definitiva en navegadores
         run: node tests/navegador-revision-inicial.cjs
+      - name: Licencia al usar (3.1.77, datos ficticios)
+        run: node tests/navegador-licencia.cjs
       - name: Capturas de revisión definitiva
         if: always()
         uses: actions/upload-artifact@v4

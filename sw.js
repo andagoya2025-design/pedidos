@@ -8,7 +8,7 @@
  * - Nunca guarda datos del negocio: los pedidos van siempre al servidor.
  * ============================================================
  */
-var VERSION = 'app-3.1.91-licencia-producto';
+var VERSION = 'app-3.1.92-licencia-al-usar';
 var FOTOS = 'fotos-1';      // 3.1: fotos de platos (sobrevive a las actualizaciones)
 var MAX_FOTOS = 150;
 
@@ -37,6 +37,7 @@ var ARCHIVOS = [
   'css/admin-elite.css',
   'css/premium-integral.css',
   'js/config.js',
+  'js/licencia.js',
   'js/ui.js',
   'js/datos.js',
   'js/app.js',

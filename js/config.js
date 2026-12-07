@@ -63,7 +63,7 @@
     origenNegocio: negocio.url ? negocio.origen : (negocio.unica ? 'falta-enlace' : 'fijo'),
     pantallaUnica: !!negocio.unica, // este sitio es la pantalla única (recuerda el negocio en el teléfono)
     memoria: negocio.url && negocio.url !== String(URL_SCRIPT).trim() ? '__' + String(negocio.url).replace(/^.*\/s\//, '').slice(0, 16) : '', // sesión aparte por negocio
-    versionPantalla: '3.1.76',
+    versionPantalla: '3.1.77',
     versionScriptMinima: 30129, // compatibilidad comercial; GPS por lote requiere 30132
     tiempoEsperaMs: 25000
   });

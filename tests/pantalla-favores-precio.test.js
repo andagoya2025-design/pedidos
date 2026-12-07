@@ -60,14 +60,14 @@ const ANTES={"caja.html":"d342db16792fbf84631c892d6d536eda2b8c8fd427c724b23217fd
 "privacidad.html":"878946029d0a45aedc38ffac1790fe8790655b8b193288be64eb0338ce5aaa54",
 "sw.js":"fa12b68435b1a3c33c94e82e5f2fd763829092b4c808df8a260bb6ca1853d08d"};
 test('fuera de los bloques de Favores 3.1.74, todo el sitio es idéntico a la pantalla 3.1.73',()=>{
- const lista=JSON.parse(fs.readFileSync('paquete-archivos.json','utf8')).archivos;
+ const lista=JSON.parse(fs.readFileSync('paquete-archivos.json','utf8')).archivos.filter(f=>require('./proteger-licencia-pantalla.cjs').NUEVOS.indexOf(f)<0); // 3.1.77: js/licencia.js es nuevo (su propia prueba)
  assert.deepEqual(lista.slice().sort(),Object.keys(ANTES).sort(),'no se agregan ni quitan archivos del sitio');
  for(const f of Object.keys(ANTES))assert.equal(createHash('sha256').update(P.revertir(f,fs.readFileSync(f))).digest('hex'),ANTES[f],f+' cambió fuera de lo autorizado');
  assert.deepEqual(Object.keys(P.BLOQUES).sort(),['js/config.js','js/favores-cliente.js','js/favores.js','js/notificaciones.js','sw.js'],'solo estos archivos');
 });
 test('versiones: pantalla 3.1.74 y caché nueva; mínimo de script sin cambios (funciona con el script 3.1.45)',()=>{
- const c=fs.readFileSync('js/config.js','utf8');assert.ok(c.includes("versionPantalla: '3.1.76',"));assert.ok(c.includes('versionScriptMinima: 30129,'));
- assert.ok(fs.readFileSync('sw.js','utf8').includes("var VERSION = 'app-3.1.91-licencia-producto';"));
+ const c=fs.readFileSync('js/config.js','utf8');assert.ok(c.includes("versionPantalla: '3.1.77',"));assert.ok(c.includes('versionScriptMinima: 30129,'));
+ assert.ok(fs.readFileSync('sw.js','utf8').includes("var VERSION = 'app-3.1.92-licencia-al-usar';"));
 });
 test('panel: con script 3.1.45 los botones de antes; con 3.1.46 «Enviar precio», «Cambiar motorizado» y la cancelación',()=>{
  const a=fs.readFileSync('js/favores.js','utf8');

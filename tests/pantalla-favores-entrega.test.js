@@ -61,13 +61,13 @@ const ANTES={
 "sw.js": "ad160c81d7896f525411fce8ebe2cfac451ea1cc69e44343474db336479ab413"
 };
 test('fuera de los bloques de Favores 3.1.72, todo el sitio es idéntico a la pantalla 3.1.71',()=>{
- const lista=JSON.parse(fs.readFileSync('paquete-archivos.json','utf8')).archivos;
+ const lista=JSON.parse(fs.readFileSync('paquete-archivos.json','utf8')).archivos.filter(f=>require('./proteger-licencia-pantalla.cjs').NUEVOS.indexOf(f)<0); // 3.1.77: js/licencia.js es nuevo (su propia prueba)
  assert.deepEqual(lista.slice().sort(),Object.keys(ANTES).sort(),'no se agregan ni quitan archivos del sitio');
  for(const f of Object.keys(ANTES))assert.equal(createHash('sha256').update(P.revertir(f,fs.readFileSync(f))).digest('hex'),ANTES[f],f+' cambió fuera de lo autorizado');
 });
 test('versiones nuevas: pantalla 3.1.74, caché nueva y driver.html carga Favores al final',()=>{
- assert.match(fs.readFileSync('js/config.js','utf8'),/versionPantalla: '3\.1\.76'/);
- assert.match(fs.readFileSync('sw.js','utf8'),/var VERSION = 'app-3\.1\.91-licencia-producto';/);
+ assert.match(fs.readFileSync('js/config.js','utf8'),/versionPantalla: '3\.1\.77'/);
+ assert.match(fs.readFileSync('sw.js','utf8'),/var VERSION = 'app-3\.1\.92-licencia-al-usar';/);
  const d=fs.readFileSync('driver.html','utf8');assert.ok(d.indexOf('js/favores.js')>d.indexOf('js/motorizados.js'),'después de motorizados.js');
 });
 test('los módulos de Favores solo observan respuestas: sin consultas nuevas al servidor salvo acciones del usuario y el seguimiento de un favor guardado',()=>{
