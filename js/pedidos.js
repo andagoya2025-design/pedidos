@@ -444,7 +444,7 @@
 
   /* 3.1.3: enlace propio de cada pedido: abre su seguimiento en cualquier teléfono, sin escribir nada. */
   function enlaceSeguimiento(p) {
-    return UI.enlaceApp() + 'pedir.html' + (p.clave_seguimiento ? '?s=' + encodeURIComponent(p.numero + '-' + p.clave_seguimiento) : '');
+    return (UI.conNegocio || String)(UI.enlaceApp() + 'pedir.html' + (p.clave_seguimiento ? '?s=' + encodeURIComponent(p.numero + '-' + p.clave_seguimiento) : '')); /* 3.1.78 */
   }
 
   function mensajeCliente(p) {
@@ -452,7 +452,7 @@
     var tipo = UI.tipoEntrega(p);
     var link = enlaceSeguimiento(p);
     var ver = '\n👉 Mira cómo va tu pedido: ' + link;
-    var misPed = p.cliente_clave ? '\n📋 Todos tus pedidos: ' + UI.enlaceApp() + 'pedir.html?c=' + p.cliente_clave : ''; // 3.1.5: enlace personal «Mis pedidos»
+    var misPed = p.cliente_clave ? '\n📋 Todos tus pedidos: ' + (UI.conNegocio || String)(UI.enlaceApp() + 'pedir.html?c=' + p.cliente_clave) : ''; /* 3.1.78 */ // 3.1.5: enlace personal «Mis pedidos»
     var pagar = UI.esDigital(p.forma_pago) ? (p.pago_verificado ? 'pagado ✅' : 'por ' + (p.forma_pago === 'deuna' ? 'Deuna' : 'transferencia')) : 'en efectivo';
     /* >>> 3.1.69 listo para retirar */
     if (p.estado === 'Preparando' && tipo !== 'domicilio' && p.listo) return '¡' + p.cliente_nombre + ', tu pedido ' + p.numero + ' ya está listo! ✅' + (tipo === 'mesa' ? ' Enseguida te lo servimos.' : ' Pasa a retirarlo y muestra tu código QR.') + ver;
@@ -759,7 +759,7 @@
   }
 
   function nuevoPedido() {
-    var url = 'pedir.html' + (APP.local !== 'TODOS' ? '?local=' + encodeURIComponent(APP.local) : '');
+    var url = (UI.conNegocio || String)('pedir.html' + (APP.local !== 'TODOS' ? '?local=' + encodeURIComponent(APP.local) : '')); /* 3.1.78 */
     global.open(url, '_blank', 'noopener');
   }
 })(window);

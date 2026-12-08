@@ -116,7 +116,12 @@
           var ex = datos.ejemplo || {};
           UI.aviso(ex.creados ? 'Listo: ' + ex.creados + ' platos de ejemplo agregados.' : 'Los platos de ejemplo ya estaban.', 'ok');
           pintarPlatos(false);
-        } catch (err) { UI.error('No se cargó el ejemplo', err.message); }
+        } catch (err) {
+          /* >>> 3.1.78: una hoja nueva puede tardar más de 25 s; Google sigue trabajando: no es un error */
+          if (err.codigo === 'TIEMPO' || err.codigo === 'RED') { UI.aviso('Sigue cargando el ejemplo… en unos segundos aparece.', 'ok'); setTimeout(function () { pintarPlatos(true); }, 8000); setTimeout(function () { pintarPlatos(true); }, 25000); return; }
+          /* <<< 3.1.78 */
+          UI.error('No se cargó el ejemplo', err.message);
+        }
       });
     });
     UI.$$('[data-editar]', cuerpo()).forEach(function (b) {

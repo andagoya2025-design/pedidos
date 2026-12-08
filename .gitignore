@@ -1,0 +1,2 @@
+# Capturas de las pruebas de navegador: se generan solas y se guardan en el CI (artefactos); no se suben al repo.
+capturas-*/

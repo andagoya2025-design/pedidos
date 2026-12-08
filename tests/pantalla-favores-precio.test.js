@@ -66,8 +66,8 @@ test('fuera de los bloques de Favores 3.1.74, todo el sitio es idéntico a la pa
  assert.deepEqual(Object.keys(P.BLOQUES).sort(),['js/config.js','js/favores-cliente.js','js/favores.js','js/notificaciones.js','sw.js'],'solo estos archivos');
 });
 test('versiones: pantalla 3.1.74 y caché nueva; mínimo de script sin cambios (funciona con el script 3.1.45)',()=>{
- const c=fs.readFileSync('js/config.js','utf8');assert.ok(c.includes("versionPantalla: '3.1.77',"));assert.ok(c.includes('versionScriptMinima: 30129,'));
- assert.ok(fs.readFileSync('sw.js','utf8').includes("var VERSION = 'app-3.1.92-licencia-al-usar';"));
+ const c=fs.readFileSync('js/config.js','utf8');assert.ok(c.includes("versionPantalla: '3.1.78',"));assert.ok(c.includes('versionScriptMinima: 30129,'));
+ assert.ok(fs.readFileSync('sw.js','utf8').includes("var VERSION = 'app-3.1.93-enlaces-negocio';"));
 });
 test('panel: con script 3.1.45 los botones de antes; con 3.1.46 «Enviar precio», «Cambiar motorizado» y la cancelación',()=>{
  const a=fs.readFileSync('js/favores.js','utf8');

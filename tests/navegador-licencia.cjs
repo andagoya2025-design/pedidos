@@ -38,7 +38,7 @@ async function lanzar(tipo){
     // 1) al día
     for(const pg of ['/index.html','/caja.html','/driver.html','/pedir.html']){const {c,page,errores,consultas}=await abrir(pg,'vigente');
       assert.equal(await vis(page,'#iasynLicPausa'),0,pg);assert.equal(await vis(page,'#iasynLicAviso'),0,pg);
-      assert.equal(consultas.length,1,'una consulta '+pg);const q=new URL(consultas[0]);assert.equal(q.searchParams.get('accion'),'licencia');assert.equal(q.searchParams.get('exec'),EXEC);assert.equal(q.searchParams.get('version'),'3.1.77');
+      assert.equal(consultas.length,1,'una consulta '+pg);const q=new URL(consultas[0]);assert.equal(q.searchParams.get('accion'),'licencia');assert.equal(q.searchParams.get('exec'),EXEC);assert.equal(q.searchParams.get('version'),'3.1.78');
       assert.deepEqual([...q.searchParams.keys()].sort(),['accion','exec','version'],'nada más viaja');
       assert.deepEqual(errores.filter(e=>/licencia|IASYNLic/i.test(e)),[],pg);await c.close();ok++}
     // 2) por vencer

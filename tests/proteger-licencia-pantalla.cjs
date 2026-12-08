@@ -15,6 +15,7 @@ const BLOQUES={
 module.exports.NUEVOS=['js/licencia.js'];
 module.exports.BLOQUES=BLOQUES;
 module.exports.revertir=function(archivo,contenido){
+ contenido=require('./proteger-enlaces-negocio-pantalla.cjs').revertir(archivo,contenido); // 3.1.78: primero los enlaces con el negocio
  if(!BLOQUES[archivo])return contenido;
  let t=Buffer.isBuffer(contenido)?contenido.toString('utf8'):contenido;
  for(const [nuevo,viejo] of BLOQUES[archivo]){assert.equal(t.split(nuevo).length-1,1,archivo+': bloque 3.1.77 esperado una sola vez');t=t.replace(nuevo,()=>viejo);}

@@ -324,11 +324,23 @@
   UI.enlaceApp = function () {
     return global.location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
   };
+  /* >>> 3.1.78 enlaces con el negocio: en la pantalla única (o abierta con ?x) cada enlace que arma la app lleva
+     ?n=<código>&x=<id de la /exec> de ESTE negocio; si la app usa la dirección de siempre, el enlace queda igual. */
+  UI.conNegocio = function (enlace) {
+    var c = global.APP_CONFIG || {}, id = String(c.url || '').replace(/^.*\/macros\/s\//, '').replace(/\/exec$/, '');
+    if ((c.origenNegocio !== 'enlace' && c.origenNegocio !== 'guardado') || !/^[A-Za-z0-9_-]{20,120}$/.test(id)) return enlace;
+    var partes = String(enlace).split('#'), u = partes[0];
+    if (/[?&]x=/.test(u)) return enlace;
+    u += (u.indexOf('?') < 0 ? '?' : '&') + (c.negocio ? 'n=' + encodeURIComponent(c.negocio) + '&' : '') + 'x=' + id;
+    return u + (partes.length > 1 ? '#' + partes.slice(1).join('#') : '');
+  };
+  /* <<< 3.1.78 */
   /* Mensaje con el enlace y el usuario (la clave solo si se acaba de crear o cambiar). */
   UI.textoAcceso = function (nombre, usuario, clave, rol) {
     /* 3.1.65: cada rol recibe SU enlace; el motorizado entra por su propia app (driver.html), no por la del administrador. */
     var enlace = UI.enlaceApp() + (/motorizad/i.test(String(rol || '')) ? 'driver.html' : '');
     if (/cajer/i.test(String(rol || ''))) enlace = UI.enlaceApp() + 'caja.html'; /* 3.1.68: el cajero entra por su propia app (caja.html) */
+    enlace = UI.conNegocio(enlace); /* 3.1.78: el acceso del personal lleva su negocio */
     return 'Hola ' + String(nombre || '').split(' ')[0] + ', este es tu acceso al sistema' + (rol ? ' (' + rol + ')' : '') + ':\n\n' +
       '1) Abre: ' + enlace + '\n' +
       '2) Instálalo en tu teléfono: iPhone (Safari) → Compartir → «Agregar a pantalla de inicio». Android (Chrome) → ⋮ → «Instalar app».\n' +

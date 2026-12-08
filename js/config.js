@@ -55,6 +55,15 @@
     return r;
   })();
   var URL_FINAL = negocio.url || (negocio.unica ? '' : URL_SCRIPT);
+  /* >>> 3.1.78: en la pantalla única, si el negocio salió de la memoria, se escribe ?n=&x= en la dirección.
+     Así «Agregar a inicio» (iPhone) guarda la app CON su negocio aunque la app instalada no comparta memoria con Safari. */
+  try {
+    if (negocio.unica && negocio.origen === 'guardado' && !/\/instalar(\.html)?$/.test(String(global.location.pathname || '')) && global.history && global.history.replaceState && !/[?&]x=/.test(String(global.location.search || ''))) {
+      var s78 = String(global.location.search || '');
+      global.history.replaceState(global.history.state, '', global.location.pathname + (s78 ? s78 + '&' : '?') + (negocio.n ? 'n=' + encodeURIComponent(negocio.n) + '&' : '') + 'x=' + negocio.url.replace(/^.*\/macros\/s\//, '').replace(/\/exec$/, '') + (global.location.hash || ''));
+    }
+  } catch (e) { /* sin cambio de dirección: sigue funcionando con la memoria */ }
+  /* <<< 3.1.78 */
 
   global.APP_CONFIG = Object.freeze({
     url: valida(URL_FINAL) ? String(URL_FINAL).trim() : '',
@@ -63,7 +72,7 @@
     origenNegocio: negocio.url ? negocio.origen : (negocio.unica ? 'falta-enlace' : 'fijo'),
     pantallaUnica: !!negocio.unica, // este sitio es la pantalla única (recuerda el negocio en el teléfono)
     memoria: negocio.url && negocio.url !== String(URL_SCRIPT).trim() ? '__' + String(negocio.url).replace(/^.*\/s\//, '').slice(0, 16) : '', // sesión aparte por negocio
-    versionPantalla: '3.1.77',
+    versionPantalla: '3.1.78',
     versionScriptMinima: 30129, // compatibilidad comercial; GPS por lote requiere 30132
     tiempoEsperaMs: 25000
   });

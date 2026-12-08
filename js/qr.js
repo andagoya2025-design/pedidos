@@ -26,7 +26,7 @@
     if (op.local) q.push('local=' + encodeURIComponent(op.local));
     if (op.mesa) q.push('mesa=' + encodeURIComponent(op.mesa));
     if (op.origen) q.push('o=' + encodeURIComponent(op.origen));
-    return base + 'pedir.html' + (q.length ? '?' + q.join('&') : '');
+    return (UI.conNegocio || String)(base + 'pedir.html' + (q.length ? '?' + q.join('&') : '')); /* 3.1.78: con su negocio */
   };
 
   UI.copiar = async function (texto) {

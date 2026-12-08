@@ -211,7 +211,8 @@
     if (UI.dispId) datos.disp_id = UI.dispId(); // 3.0: el bloqueo por intentos es por teléfono
     await UI.trabajando(boton, async function () {
       try {
-        var r = await DATOS.pedir('login', datos, { guardar: true });
+        var esperaIngreso = setTimeout(function () { var b = UI.$('#ingreso-mensaje'); if (b) { b.hidden = false; b.textContent = 'Entrando… la primera vez puede tardar unos segundos.'; } }, 2500); /* 3.1.78 */
+        var r = await DATOS.pedir('login', datos, { guardar: true }).finally(function () { clearTimeout(esperaIngreso); }); /* 3.1.78 */
         MEM.guardar('token', r.token);
         f.reset();
         await abrirApp(r.sesion, r.publico, true);

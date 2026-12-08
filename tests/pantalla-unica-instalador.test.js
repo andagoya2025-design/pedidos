@@ -21,7 +21,7 @@ function cargar(host, search, ls, ss) {
 test('negocio de siempre (github.io, sin enlace): la misma dirección de antes, sin sesión aparte', () => {
   const c = cargar('andagoya2025-design.github.io', '').APP_CONFIG;
   assert.equal(c.url, FIJA); assert.equal(c.configurada, true); assert.equal(c.origenNegocio, 'fijo'); assert.equal(c.memoria, ''); assert.equal(c.pantallaUnica, false);
-  assert.equal(c.versionPantalla, '3.1.77'); assert.equal(c.versionScriptMinima, 30129, 'funciona con scripts viejos');
+  assert.equal(c.versionPantalla, '3.1.78'); assert.equal(c.versionScriptMinima, 30129, 'funciona con scripts viejos');
 });
 
 test('github.io con ?x: solo esa pestaña usa el negocio nuevo; las apps instaladas (localStorage) no cambian', () => {
