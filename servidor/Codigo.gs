@@ -18,11 +18,11 @@
  * ============================================================
  */
 
-var APP_VERSION = '3.1.46';
+var APP_VERSION = '3.1.47';
 // Marcador opaco, sin datos de pedidos. Una ejecución de Apps Script tiene su propio estado.
 var syncPendiente_ = false;
 var gpsPendiente_ = false, gpsSolo_ = false; // 3.1.42: los puntos GPS no mueven la señal general de sincronización
-var APP_VERSION_NUM = 30146; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
+var APP_VERSION_NUM = 30147; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
 var SESION_SEGUNDOS = 21600;  // 6 h; se renueva con cada uso
 var ROLES = ['dueno', 'cajero', 'motorizado'];
 
@@ -428,6 +428,7 @@ function accionInstalar_(data, ctx) {
     agregarFilas_('usuarios', [[nuevoId_('USR'), usuario, nombrePersona, 'dueno', 'TODOS', hashClave2_(clave, sal), sal, true, ahora, '']]);
 
     PropertiesService.getScriptProperties().setProperty('INSTALADO', 'SI');
+    try { instalarLimpiezaDiaria(); } catch (e) { console.error('limpieza: ' + e); } // 3.1.47: la limpieza de la política de privacidad se enciende al instalar
     SpreadsheetApp.flush();
     bitacora_({ usuario: usuario, rol: 'dueno', local_id: 'TODOS' }, 'INSTALACION', 'INSTALAR', 'Versión ' + APP_VERSION, ctx && ctx.dispositivo);
   } finally {
@@ -649,7 +650,9 @@ function estadoLicencia_(cfg) {
   var hoy = Utilities.formatDate(new Date(), zona_(cfg), 'yyyy-MM-dd');
   var valida = /^\d{4}-\d{2}-\d{2}$/.test(vence) && !isNaN(Date.parse(vence + 'T00:00:00Z')) && new Date(vence + 'T00:00:00Z').toISOString().slice(0, 10) === vence;
   var vencida = valida && vence < hoy;
-  return { estado: (estado !== 'activa' || !valida || vencida) ? 'suspendida' : 'activa', vence: vence, vencida: vencida };
+  /* 3.1.47: la fecha interna del instalador viejo (1 año) ya NO corta los pedidos: el control de pago es la licencia IAS de la tienda
+     (pantalla 3.1.77, js/licencia.js). Solo detiene el interruptor manual licencia_estado («suspendida»). vence/vencida quedan como dato. */
+  return { estado: estado !== 'activa' ? 'suspendida' : 'activa', vence: vence, vencida: vencida, fecha_valida: valida };
 }
 
 function accionConfigObtener_() {
@@ -784,6 +787,7 @@ function accionLogin_(data, ctx) {
   cache.put('SES_' + token, JSON.stringify(ses), SESION_SEGUNDOS);
   actualizarCampos_('usuarios', u._fila, u, { ultimo_acceso: new Date() });
   bitacora_(ses, 'SEGURIDAD', 'LOGIN', '', ctx.dispositivo);
+  asegurarLimpieza_(); // 3.1.47: si la limpieza diaria no está encendida (copia del molde, script pegado), se enciende sola
   return { ok: true, data: { token: token, sesion: ses, publico: datosPublicos_(), puede_cambiar_clave: permisoMiClave_(ses.rol, leerConfig_()) } };
 }
 
@@ -4674,6 +4678,17 @@ function limpiarDatosViejos() {
 function instalarLimpiezaDiaria() {
   var ya = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'limpiarDatosViejos'; });
   if (!ya) ScriptApp.newTrigger('limpiarDatosViejos').timeBased().everyDays(1).atHour(4).create();
+}
+
+/* 3.1.47: cumple la política de privacidad (GPS y fotos de entrega 30 días, clientes 2 años) sin pasos manuales:
+   revisa a lo sumo cada 6 h (al ingresar) que la limpieza diaria exista y, si falta, la crea. Nunca impide el ingreso. */
+function asegurarLimpieza_() {
+  try {
+    var c = CacheService.getScriptCache();
+    if (c.get('limpieza_ok') === '1') return;
+    instalarLimpiezaDiaria();
+    c.put('limpieza_ok', '1', 21600);
+  } catch (e) { console.error('limpieza: ' + e); }
 }
 
 /* ---------- 13.8 Foto vieja del plato a la papelera (solo si la creó este sistema) ---------- */

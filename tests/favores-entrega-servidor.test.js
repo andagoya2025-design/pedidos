@@ -32,7 +32,7 @@ test('acciones del motorizado y de la foto: registradas con los roles correctos'
   const { api } = preparar(false);
   assert.deepEqual(api.ACCIONES.favorSali.roles, ['motorizado']); assert.deepEqual(api.ACCIONES.favorEntregado.roles, ['motorizado']);
   assert.deepEqual(api.ACCIONES.favorFotoVer.roles, ['dueno', 'cajero', 'motorizado']);
-  assert.equal(api.APP_VERSION, '3.1.46'); // 3.1.46: precio que acepta el cliente
+  assert.equal(api.APP_VERSION, '3.1.47'); // 3.1.46: precio que acepta el cliente
 });
 
 test('apagado: pedidosNuevos y misEntregas responden igual que antes (sin campo «favores») y las acciones nuevas se niegan', () => {

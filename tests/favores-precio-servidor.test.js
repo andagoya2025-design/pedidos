@@ -34,8 +34,8 @@ const ver = (A, n, tel = TEL) => A('favorConsultar')({ numero: n, telefono: tel 
 
 test('versión 3.1.46, TXT idéntico, acciones públicas nuevas y columnas al final', () => {
   const { api } = preparar(false);
-  assert.equal(api.APP_VERSION, '3.1.46');
-  assert.equal(GS, fs.readFileSync('servidor/Codigo_MiPedido_3.1.46.txt', 'utf8'));
+  assert.equal(api.APP_VERSION, '3.1.47');
+  assert.equal(GS, fs.readFileSync('servidor/Codigo_MiPedido_3.1.47.txt', 'utf8'));
   assert.equal(api.ACCIONES.favorResponder.tipo, 'publica'); assert.equal(api.ACCIONES.favorCancelarSolicitar.tipo, 'publica');
   assert.deepEqual(api.HOJAS.favores.slice(-4).map(c => c[0]), ['respuesta_cliente', 'respondido', 'cancelacion_solicitada', 'motivo_cliente']);
   assert.deepEqual(api.HOJAS.favores.slice(0, 26).map(c => c[0]).slice(-1), ['foto_factura'], 'las columnas de antes no se movieron');
