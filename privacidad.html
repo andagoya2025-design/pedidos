@@ -24,6 +24,9 @@
       <p>Solo el personal del local y el motorizado que te lleva el pedido (él ve tu nombre, dirección y celular mientras dura la entrega). No vendemos ni compartimos tus datos con otras empresas.</p>
       <h2>¿Cuánto tiempo?</h2>
       <p>Tus datos de contacto se guardan mientras seas cliente: si no pides en <b id="pv-anos">2</b> años, se borran solos. El recorrido GPS del motorizado y la foto de entrega se borran solos a los <b id="pv-rastreo">30</b> días. «Mis pedidos» se guarda solo en tu teléfono, se borra solo a los <b id="pv-hist">30</b> días y puedes borrarlo cuando quieras. Los valores de las ventas se guardan por obligación contable, sin tus datos personales si pides que te borremos.</p>
+      <h2>Foto de tu comprobante de pago</h2>
+      <p>Si pagas por transferencia o Deuna, puedes subir la <b>foto o captura de tu comprobante</b> para que el local confirme tu pago. <b>Para qué:</b> solo para verificar que el dinero llegó a la cuenta del negocio. <b>Quién la ve:</b> únicamente el dueño y el personal de caja autorizado; no es pública, no se comparte con otras empresas y cada vez que se abre queda registrada. Te pedimos que <b>tapes tu número de cuenta</b> y cualquier dato que no sea necesario. La foto se reduce de tamaño en tu teléfono o computadora antes de enviarse.</p>
+      <p><b>¿Cuánto tiempo?</b> <span id="pv-comprobante">La guarda el restaurante mientras exista tu pedido o el tiempo que exija la norma contable; el local define ese plazo.</span> Puedes pedir que la <b>borremos</b> escribiéndonos por WhatsApp: el dueño la elimina y deja constancia del motivo, sin costo.</p>
       <h2>Tus derechos</h2>
       <p>Según la Ley Orgánica de Protección de Datos Personales del Ecuador puedes pedir ver, corregir o <b>eliminar</b> tus datos, y oponerte a recibir promociones. Escríbenos por WhatsApp y lo hacemos sin costo.</p>
       <p id="pv-contacto"></p>
@@ -42,7 +45,7 @@
         .then(function (r) {
           var d = (r && r.data) || {};
           poner('pv-negocio', 'Responsable de tus datos: ' + (d.negocio || 'el restaurante') + (d.ciudad ? ' · ' + d.ciudad : ''));
-          if (d.anos_clientes) poner('pv-anos', d.anos_clientes); if (d.dias_rastreo) poner('pv-rastreo', d.dias_rastreo); if (d.dias_historial) poner('pv-hist', d.dias_historial);
+          if (d.anos_clientes) poner('pv-anos', d.anos_clientes); if (d.dias_rastreo) poner('pv-rastreo', d.dias_rastreo); if (d.dias_comprobante) poner('pv-comprobante', 'La guarda el restaurante durante ' + d.dias_comprobante + ' días desde que la subes, y luego se borra sola.'); if (d.dias_historial) poner('pv-hist', d.dias_historial);
           if (d.texto) { var p = document.getElementById('pv-propio'); p.textContent = d.texto; p.hidden = false; p.style.whiteSpace = 'pre-line'; }
           var tel = String(d.whatsapp || '').replace(/\D/g, '');
           if (tel) {

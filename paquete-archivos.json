@@ -43,6 +43,7 @@
     "js/monitoreo.js",
     "js/motorizados.js",
     "js/notificaciones.js",
+    "js/comprobante.js",
     "js/pedidos.js",
     "js/pedir.js",
     "js/pwa-cliente.js",

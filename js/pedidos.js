@@ -8,7 +8,7 @@
 (function (global) {
   'use strict';
   var UI = global.UI, DATOS = global.DATOS, APP = global.APP;
-  var est = { datos: null, motos: [], cargadoEn: 0, verAnulados: false, diaEntregado: '', alertados: {} }; // 3.1.6
+  var est = { datos: null, motos: [], cargadoEn: 0, verAnulados: false, diaEntregado: '', alertados: {}, filtro: 'Todos', abiertos: {}, mini: {}, miniPidiendo: {} }; // 3.1.6
 
   function iconoPedido(n) {
     var paths = {plus:'<path d="M12 5v14M5 12h14"/>',list:'<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',refresh:'<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',mute:'<path d="m3 3 18 18M6 8c0 7-3 7-3 9h14M18 12V8a6 6 0 0 0-9-5M10 21h4"/>'};
@@ -20,7 +20,7 @@
   APP.vistas.pedidos = {
     titulo: 'Pedidos', icono: '🧾', orden: 10, roles: ['dueno', 'cajero'],
     pintar: function (cont) {
-      est = { datos: null, motos: [], cargadoEn: 0, verAnulados: false, diaEntregado: UI.hoy(), alertados: {} }; // 3.1.6
+      est = { datos: null, motos: [], cargadoEn: 0, verAnulados: false, diaEntregado: UI.hoy(), alertados: {}, filtro: 'Todos', abiertos: {}, mini: {}, miniPidiendo: {} }; // 3.1.6
       var sonido = global.APP_MEMORIA.leer('sonido_pedidos') !== false;
       cont.innerHTML = '<section class="pd-premium"><div class="pd-premium-titulo"><div><h1>Pedidos</h1><p class="subtitulo">' + UI.esc(APP.nombreLocal(APP.local)) + '</p></div>' +
         (!global.MIP_AVISOS ? '<button class="btn secundario chico sonido-btn" type="button" id="btn-sonido" aria-pressed="' + sonido + '" aria-label="Sonido de pedido nuevo" title="Sonido de pedido nuevo">' + iconoPedido(sonido ? 'bell' : 'mute') + '</button>' : '') + '</div>' +
@@ -333,35 +333,84 @@
       UI.notificar('🔴 Pedido sin atender', p.numero + ' sigue en Recibido.');
     });
   }
+  /* >>> 3.1.79 panel en FILAS (boceto aprobado «filas horizontales»): pestañas por estado, fila que se despliega.
+     Toda la lógica (estados, caja, reportes, Excel, avisos) sigue igual: solo cambia la presentación. */
+  var FILTROS = ['Todos'].concat(COLUMNAS);
+  function sinVerificar(p) { return UI.esDigital(p.forma_pago) && !p.pago_verificado && (p.estado === 'Recibido' || p.estado === 'Preparando'); }
+  function marcarPorVerificar(n) {
+    var b = UI.$('#navegacion [data-vista="pedidos"]'); if (!b) return;
+    var c = b.querySelector('.mp-cuenta');
+    if (!n) { if (c) c.remove(); return; }
+    if (!c) { c = document.createElement('span'); c.className = 'mp-cuenta'; c.setAttribute('role', 'status'); b.appendChild(c); }
+    c.textContent = n; c.setAttribute('aria-label', n + ' pago(s) por verificar'); c.title = n + ' pago(s) por verificar';
+  }
   function pintar() {
     var lista = est.datos.pedidos;
     var anulados = lista.filter(function (p) { return p.estado === 'Anulado'; });
     var activos = lista.filter(function (p) { return p.estado !== 'Anulado'; });
     var tarde = activos.filter(atrasado).length;
     var pendientes = activos.filter(esRecibidoAtrasado).length;
-    var html = (pendientes ? '<div class="banda error">🔴 <span>' + pendientes + ' pedido(s) en Recibido sin atender. Revise la primera columna.</span></div>' : '') +
+    var porVerificar = activos.filter(sinVerificar).length;
+    marcarPorVerificar(porVerificar);
+    var cols = {};
+    COLUMNAS.forEach(function (c) {
+      var col = activos.filter(function (p) { return p.estado === c; });
+      if (c === 'Entregado') col = col.filter(function (p) { return (p.entregado ? UI.fechaLocal(p.entregado) : p.dia_trabajo) === (est.diaEntregado || est.datos.dia); });
+      col.sort(function (a, b) { return a.creado < b.creado ? 1 : -1; }); // 3.1.5: el más nuevo arriba (elegido por el dueño)
+      cols[c] = col;
+    });
+    var filtro = FILTROS.indexOf(est.filtro) >= 0 ? est.filtro : 'Todos';
+    var visibles = filtro === 'Todos' ? [].concat(cols['Recibido'], cols['Preparando'], cols['En camino'], cols['Entregado']) : cols[filtro];
+    var total = COLUMNAS.reduce(function (n, c) { return n + cols[c].length; }, 0);
+    var html = (pendientes ? '<div class="banda error">🔴 <span>' + pendientes + ' pedido(s) en Recibido sin atender.</span></div>' : '') +
       (tarde ? '<div class="banda error">⏰ <span>' + tarde + ' pedido(s) atrasado(s) (más de ' + est.datos.minutos_atraso + ' min).</span></div>' : '') +
-      '<div class="tablero">' + COLUMNAS.map(function (c) {
-        var col = activos.filter(function (p) { return p.estado === c; });
-        if (c === 'Entregado') col = col.filter(function (p) { return (p.entregado ? UI.fechaLocal(p.entregado) : p.dia_trabajo) === (est.diaEntregado || est.datos.dia); });
-        col.sort(function (a, b) { return a.creado < b.creado ? 1 : -1; }); // 3.1.5: el más nuevo arriba (elegido por el dueño)
-        return '<section class="columna" aria-label="' + UI.esc(c) + '"><div class="columna-cabeza">' + UI.chipEstado(c) + '<span class="cuenta">' + col.length + '</span></div>' +
-          (c === 'Entregado' ? '<div class="fecha-entregados"><button class="btn secundario chico" type="button" data-dia-ent="hoy">Hoy</button><button class="btn secundario chico" type="button" data-dia-ent="ayer">Ayer</button><input aria-label="Otra fecha de entrega" class="entrada" id="pd-fecha-ent" type="date" value="' + UI.esc(est.diaEntregado || UI.hoy()) + '"></div>' : '') +
-          '<div class="lista">' + (col.length ? col.map(tarjeta).join('') : UI.vacio((UI.ESTADOS[c] || {}).icono || '•', c === 'Recibido' ? 'Aún no hay pedidos nuevos.' : 'Nada aquí por ahora.')) + '</div></section>';
+      (porVerificar ? '<div class="banda aviso mp-porverificar">🏦 <span><b>' + porVerificar + ' pago(s) por verificar</b> · no prepares nada hasta ver el dinero en tu cuenta.</span></div>' : '') +
+      '<div class="mp-tabs" role="tablist" aria-label="Filtrar por estado">' + FILTROS.map(function (c) {
+        var n = c === 'Todos' ? total : cols[c].length;
+        return '<button type="button" role="tab" class="mp-tab" data-filtro="' + UI.esc(c) + '" aria-selected="' + (c === filtro) + '">' + UI.esc(c) + ' <span class="mp-n">' + n + '</span></button>';
       }).join('') + '</div>' +
+      (filtro === 'Entregado' || filtro === 'Todos' ? '<div class="fecha-entregados"><span class="ayuda">Entregados de:</span><button class="btn secundario chico" type="button" data-dia-ent="hoy">Hoy</button><button class="btn secundario chico" type="button" data-dia-ent="ayer">Ayer</button><input aria-label="Otra fecha de entrega" class="entrada" id="pd-fecha-ent" type="date" value="' + UI.esc(est.diaEntregado || UI.hoy()) + '"></div>' : '') +
+      '<div class="mp-filas"><div class="mp-cabeza" aria-hidden="true"><span>ESTADO</span><span>PEDIDO</span><span>CLIENTE</span><span>PAGO</span><span class="der">TOTAL</span><span>ACCIÓN</span><span></span></div>' +
+      (visibles.length ? visibles.map(function (p) { return tarjeta(p); }).join('') : UI.vacio((UI.ESTADOS[filtro] || {}).icono || '🧾', filtro === 'Recibido' || filtro === 'Todos' ? 'Aún no hay pedidos nuevos.' : 'Nada aquí por ahora.')) + '</div>' +
       (anulados.length ? '<button class="btn borde bloque" type="button" id="ver-anulados" style="margin-top:16px">' + (est.verAnulados ? 'Ocultar' : 'Ver') + ' anulados (' + anulados.length + ')</button>' +
-        (est.verAnulados ? '<div class="lista" style="margin-top:10px">' + anulados.map(tarjeta).join('') + '</div>' : '') : '');
+        (est.verAnulados ? '<div class="mp-filas" style="margin-top:10px">' + anulados.map(function (p) { return tarjeta(p); }).join('') + '</div>' : '') : '');
     cuerpo().innerHTML = html;
+    UI.$$('[data-filtro]', cuerpo()).forEach(function (b) { b.addEventListener('click', function () { est.filtro = b.getAttribute('data-filtro'); pintar(); }); });
     UI.$$('[data-dia-ent]', cuerpo()).forEach(function (b) { b.addEventListener('click', function () { est.diaEntregado = b.getAttribute('data-dia-ent') === 'hoy' ? UI.hoy() : fechaAnterior(UI.hoy()); cargar(); }); });
     var fe = UI.$('#pd-fecha-ent'); if (fe) fe.addEventListener('change', function () { if (/^\d{4}-\d{2}-\d{2}$/.test(fe.value)) { est.diaEntregado = fe.value; cargar(); } });
     var va = UI.$('#ver-anulados');
     if (va) va.addEventListener('click', function () { est.verAnulados = !est.verAnulados; pintar(); });
     UI.$$('[data-accion]', cuerpo()).forEach(function (b) {
-      b.addEventListener('click', function () { accion(b, b.getAttribute('data-accion'), b.getAttribute('data-id')); });
+      b.addEventListener('click', function (e) { e.stopPropagation(); accion(b, b.getAttribute('data-accion'), b.getAttribute('data-id')); });
+    });
+    UI.$$('[data-fila]', cuerpo()).forEach(function (f) {
+      var id = f.getAttribute('data-fila'), cab = f.querySelector('.mp-resumen');
+      function alternar() { est.abiertos[id] = !est.abiertos[id]; pintar(); }
+      cab.addEventListener('click', function (e) { if (e.target.closest('[data-accion]')) return; alternar(); });
+      cab.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === cab) { e.preventDefault(); alternar(); } });
+    });
+    cargarMiniaturas();
+  }
+  /* El comprobante se pide al servidor solo al desplegar la fila (privado; cada apertura queda en la bitácora). */
+  function cargarMiniaturas() {
+    UI.$$('[data-mini]', cuerpo()).forEach(function (c) {
+      var id = c.getAttribute('data-mini'), p = buscar(id);
+      if (!p || !(Number(p.comprobantes) > 0)) return;
+      var clave = id + ':' + p.comprobantes;
+      if (est.mini[clave]) { c.innerHTML = est.mini[clave]; return; }
+      if (est.miniPidiendo[clave]) return;
+      est.miniPidiendo[clave] = true;
+      DATOS.pedir('comprobanteVer', { id: id }).then(function (r) {
+        var pdf = /^data:application\/pdf/.test(r.imagen);
+        est.mini[clave] = pdf ? '<span class="mp-pdf">📄 PDF</span><small>Toca para abrir</small>' : '<img src="' + r.imagen + '" alt="Comprobante de ' + UI.esc(r.numero) + '"><small>Toca para ampliar</small>';
+        var dest = UI.$('[data-mini="' + id + '"]', cuerpo()); if (dest) dest.innerHTML = est.mini[clave];
+      }).catch(function () { var dest = UI.$('[data-mini="' + id + '"]', cuerpo()); if (dest) dest.innerHTML = '<small>No se pudo cargar. Toca «Ver comprobante».</small>'; })
+        .then(function () { delete est.miniPidiendo[clave]; });
     });
   }
+  /* <<< 3.1.79 */
 
-  function tarjeta(p) {
+  function tarjeta(p, forzarAbierta) {
     var min = UI.minutosDesde(p.creado, ahoraServidor());
     var tarde = atrasado(p) || esRecibidoAtrasado(p);
     var principal = '';
@@ -390,25 +439,56 @@
       principal = ''; // La modificación tiene prioridad sobre preparación y cobro.
       principal += '<div class="banda"><span>' + UI.esc(avisoCambio) + '</span></div><button class="btn bloque" type="button" data-accion="solicitudes" data-id="' + UI.esc(p.id) + '">' + (p.cambio_estado==='Confirmada cliente'?'Resolver cambio':'Revisar modificación') + '</button>';
     }
-    return '<article class="pedido' + (tarde ? ' atrasado' : '') + '">' +
-      '<div class="pedido-top"><span class="pedido-num">' + UI.esc(p.numero) + '</span>' + (p.estado === 'Anulado' ? UI.chipEstado('Anulado') : '') +
-      '<span class="reloj' + (tarde ? ' tarde' : '') + '">' + UI.esc(UI.hora(p.creado)) + (['Entregado', 'Anulado'].indexOf(p.estado) < 0 ? ' · ' + min + ' min' : '') + '</span>' +
-      '<span class="pedido-total">' + UI.dinero(p.total) + '</span></div>' +
-      (p.cambio_estado&&p.cambio_resumen?UI.compararTotalesCambio({total_actual:p.total,total_estimado:p.cambio_resumen.total,adicional:p.cambio_resumen.delta}):'') +
-      '<div class="pedido-chips">' + (p.distancia_km !== '' && Number(p.distancia_km) > Number(APP.publico && APP.publico.cobertura_km || 0) && Number(APP.publico && APP.publico.cobertura_km) > 0 ? '<span class="etiqueta aviso">⚠️ Lejos: ' + UI.esc(p.distancia_km) + ' km</span>' : '') + UI.etiquetaTipo(p) + (p.cliente_nuevo ? '<span class="chip-nuevo">✨ Cliente nuevo</span>' : '') + (p.origen ? '<span class="chip-tipo">📊 ' + UI.esc(p.origen) + '</span>' : '') + '</div>' +
-      '<div class="pedido-linea"><b style="color:var(--texto)">' + UI.esc(p.cliente_nombre) + '</b> · ' + UI.esc(p.telefono) + '</div>' +
-      (APP.local === 'TODOS' ? '<div class="pedido-linea">📍 ' + UI.esc(APP.nombreLocal(p.local_id)) + '</div>' : '') +
-      '<ul class="pedido-items">' + (p.detalle || []).map(function (d) { return '<li><b>' + d.cantidad + '×</b> ' + UI.esc(d.nombre) + (d.extras ? ' <span class="pedido-linea">(' + UI.esc(d.extras) + ')</span>' : '') + '</li>'; }).join('') + '</ul>' +
-      (p.notas ? '<div class="banda" style="margin:0;padding:8px 10px">📝 <span>' + UI.esc(p.notas) + '</span></div>' : '') +
-      (dom ? '<div class="pedido-linea">🛵 ' + UI.esc(p.direccion || 'Ubicación por mapa') + (p.referencia ? ' · ' + UI.esc(p.referencia) : '') + '<br><small>' + UI.fuenteUbicacion(p) + '</small></div>' : '') +
-      '<div class="pedido-linea">' + (UI.esDigital(p.forma_pago) ? UI.NOMBRE_PAGO[p.forma_pago] + ' ' + (p.estado==='Anulado'?'<span class="etiqueta">'+(p.pago_verificado?'Pago histórico verificado':'Sin pago verificado · anulado')+'</span>':p.pago_verificado ? '<span class="etiqueta ok">verificado</span>' : '<span class="etiqueta aviso">por verificar</span>') : '💵 Efectivo') +
-      (p.propina ? ' · 🙌 propina ' + UI.dinero(p.propina) : '') + (p.calificacion ? ' · ' + '★'.repeat(p.calificacion) : '') +
-      (p.motorizado ? ' · 🛵 ' + UI.esc(p.motorizado.nombre) : '') + '</div>' +
-      (p.cuenta_pago ? '<div class="pedido-linea">🏦 Dijo que pagó a: <b>' + UI.esc(p.cuenta_pago) + '</b></div>' : '') +
-      (sinPago && preparaTrasVerificar() ? '<div class="pago-bloqueo' + (espera >= limitePago ? ' tarde' : '') + '">⛔ <span><b>No preparar ni despachar: pago sin verificar.</b> Esperando ' + espera + ' min' + (espera >= limitePago ? ' · escríbale o llame al cliente' : '') + '.</span></div>' : '') +
-      (p.estado === 'Anulado' ? '<div class="pedido-linea">Motivo: ' + UI.esc(p.motivo_anulacion) + '</div>' : '') +
-      (p.estado !== 'Anulado' ? '<div class="pedido-acciones">' + principal + '<button class="btn secundario chico" type="button" data-accion="mas" data-id="' + UI.esc(p.id) + '">⋯ Más</button></div>' : '') +
-      '</article>';
+    /* >>> 3.1.79 fila premium (se despliega al tocar). Los botones usan los mismos data-accion de siempre. */
+    var abierto = !!est.abiertos[p.id] || forzarAbierta === true, digital = UI.esDigital(p.forma_pago), cerradoP = ['Entregado', 'Anulado'].indexOf(p.estado) >= 0;
+    var tipoTxt = UI.tipoEntrega(p) === 'domicilio' ? 'Domicilio' : UI.tipoEntrega(p) === 'mesa' ? 'Mesa' : 'Retiro';
+    var sellos = [];
+    if (digital) sellos.push(p.estado === 'Anulado' ? '<span class="mp-sello neutro">' + (p.pago_verificado ? 'Pago histórico verificado' : 'Sin pago verificado') + '</span>' : p.pago_verificado ? '<span class="mp-sello ok">Pago verificado</span>' : '<span class="mp-sello aviso">Pago por verificar</span>');
+    else sellos.push('<span class="mp-sello ' + (p.estado === 'Entregado' ? 'ok' : 'neutro') + '">' + (p.estado === 'Entregado' ? 'Pagado en efectivo' : 'Efectivo') + '</span>');
+    if (digital && Number(p.comprobantes) > 0) sellos.push('<span class="mp-sello ok">Comprobante recibido</span>');
+    else if (digital && !p.pago_verificado && !cerradoP) sellos.push('<span class="mp-sello aviso">Sin comprobante</span>');
+    if (digital && p.pago_verificado && p.pago_verificado_por) sellos.push('<span class="mp-sello neutro">Verificó ' + UI.esc(p.pago_verificado_por) + (p.pago_verificado_fecha ? ' · ' + UI.esc(UI.hora(p.pago_verificado_fecha)) : '') + '</span>');
+    if (p.cliente_nuevo) sellos.push('<span class="mp-sello neutro">Cliente nuevo</span>');
+    if (p.motorizado) sellos.push('<span class="mp-sello neutro">Motorizado: ' + UI.esc(String(p.motorizado.nombre).split(/\s+/)[0]) + '</span>');
+    if (p.tiene_foto) sellos.push('<span class="mp-sello neutro">Foto de entrega</span>');
+    if (p.distancia_km !== '' && Number(p.distancia_km) > Number(APP.publico && APP.publico.cobertura_km || 0) && Number(APP.publico && APP.publico.cobertura_km) > 0) sellos.push('<span class="mp-sello aviso">⚠️ Lejos: ' + UI.esc(p.distancia_km) + ' km</span>');
+    var accionesDet = '';
+    if (p.estado !== 'Anulado') {
+      if (sinPago && (verificarActivo() || preparaTrasVerificar())) accionesDet += '<button class="btn chico" type="button" data-accion="verificar" data-id="' + UI.esc(p.id) + '">🏦 Verificar pago</button>';
+      if (digital && Number(p.comprobantes) > 0) accionesDet += '<button class="btn borde chico" type="button" data-accion="ver_comprobante" data-id="' + UI.esc(p.id) + '">🧾 Ver comprobante</button>';
+      if (digital && !p.pago_verificado && !cerradoP) accionesDet += '<button class="btn borde chico" type="button" data-accion="pedir_comprobante" data-id="' + UI.esc(p.id) + '">🙏 Pedir comprobante</button>';
+      if (UI.digitos(p.telefono)) accionesDet += '<button class="btn borde chico" type="button" data-accion="avisar" data-id="' + UI.esc(p.id) + '">💬 Avisar por WhatsApp</button>';
+      if (digital) accionesDet += '<button class="btn borde chico" type="button" data-accion="subir_comprobante" data-id="' + UI.esc(p.id) + '">📷 Subir comprobante</button>';
+      accionesDet += '<button class="btn secundario chico" type="button" data-accion="mas" data-id="' + UI.esc(p.id) + '">⋯ Más</button>';
+    }
+    var detalle = abierto ? '<div class="mp-detalle">' +
+      '<div class="mp-col"><div class="mp-tit">LO QUE PIDIÓ</div>' +
+        '<ul class="pedido-items">' + (p.detalle || []).map(function (d) { return '<li><b>' + d.cantidad + '×</b> ' + UI.esc(d.nombre) + (d.extras ? ' <span class="pedido-linea">(' + UI.esc(d.extras) + ')</span>' : '') + '</li>'; }).join('') + '</ul>' +
+        (p.propina ? '<div class="mp-sub">🙌 Propina ' + UI.dinero(p.propina) + '</div>' : '') + (p.calificacion ? '<div class="mp-sub">' + '★'.repeat(p.calificacion) + '</div>' : '') +
+        (p.notas ? '<div class="banda" style="margin:8px 0 0;padding:8px 10px">📝 <span>' + UI.esc(p.notas) + '</span></div>' : '') +
+        (dom ? '<div class="mp-sub">🛵 ' + UI.esc(p.direccion || 'Ubicación por mapa') + (p.referencia ? ' · ' + UI.esc(p.referencia) : '') + '<br><small>' + UI.fuenteUbicacion(p) + '</small></div>' : '<div class="mp-sub">' + tipoTxt + '</div>') +
+        (APP.local === 'TODOS' ? '<div class="mp-sub">📍 ' + UI.esc(APP.nombreLocal(p.local_id)) + '</div>' : '') +
+        (p.cuenta_pago ? '<div class="mp-sub">🏦 Dijo que pagó a: <b>' + UI.esc(p.cuenta_pago) + '</b></div>' : '') +
+        (p.estado === 'Anulado' ? '<div class="mp-sub">Motivo: ' + UI.esc(p.motivo_anulacion) + '</div>' : '') + '</div>' +
+      (digital ? '<div class="mp-col mp-comp"><div class="mp-tit">COMPROBANTE</div>' +
+        (Number(p.comprobantes) > 0 ? '<button type="button" class="mp-mini" data-accion="ver_comprobante" data-id="' + UI.esc(p.id) + '" data-mini="' + UI.esc(p.id) + '" aria-label="Ampliar el comprobante"><small>Cargando…</small></button>' +
+          '<div class="mp-sub">' + (p.comprobante_subio ? 'Lo subió ' + UI.esc(p.comprobante_subio) : '') + (p.comprobante_subido ? ' · ' + UI.esc(UI.fechaHora(p.comprobante_subido)) : '') + (Number(p.comprobantes) > 1 ? ' · ' + p.comprobantes + ' fotos' : '') + (p.comprobante_ref ? '<br>Ref. <b>' + UI.esc(p.comprobante_ref) + '</b>' : '') + '</div>'
+          : '<div class="mp-vacio">Aún sin comprobante</div>') + '</div>' : '') +
+      '<div class="mp-col mp-acc">' +
+        (sinPago && preparaTrasVerificar() ? '<div class="pago-bloqueo' + (espera >= limitePago ? ' tarde' : '') + '">⛔ <span><b>No prepares nada hasta ver el dinero en tu cuenta.</b> Esperando ' + espera + ' min' + (espera >= limitePago ? ' · escríbele o llámalo' : '') + '.</span></div>' : '') +
+        (p.cambio_estado && p.cambio_resumen ? UI.compararTotalesCambio({ total_actual: p.total, total_estimado: p.cambio_resumen.total, adicional: p.cambio_resumen.delta }) : '') +
+        '<div class="mp-botones">' + accionesDet + '</div></div></div>' : '';
+    return '<article class="pedido fila-pedido est-f-' + UI.esc((UI.ESTADOS[p.estado] || {}).clase || '') + (tarde ? ' atrasado' : '') + (abierto ? ' abierta' : '') + '" data-fila="' + UI.esc(p.id) + '">' +
+      '<div class="mp-resumen" role="button" tabindex="0" aria-expanded="' + abierto + '" aria-label="' + UI.esc(p.numero + ' · ' + p.cliente_nombre) + ': ' + (abierto ? 'cerrar' : 'ver') + ' detalle">' +
+      '<div class="mp-c mp-estado">' + UI.chipEstado(p.estado) + '</div>' +
+      '<div class="mp-c mp-ped"><b class="pedido-num">' + UI.esc(p.numero) + '</b><span class="reloj' + (tarde ? ' tarde' : '') + '">' + UI.esc(UI.hora(p.creado)) + (cerradoP ? '' : ' · ' + min + ' min') + ' · ' + tipoTxt + '</span></div>' +
+      '<div class="mp-c mp-cli"><b>' + UI.esc(p.cliente_nombre) + '</b><span>' + UI.esc(p.telefono) + '</span></div>' +
+      '<div class="mp-c mp-pago">' + sellos.join('') + '</div>' +
+      '<div class="mp-c mp-total pedido-total">' + UI.dinero(p.total) + '</div>' +
+      '<div class="mp-c mp-principal">' + (p.estado === 'Anulado' ? '' : principal) + '</div>' +
+      '<div class="mp-c mp-flecha" aria-hidden="true">' + (abierto ? '⌃' : '⌄') + '</div></div>' +
+      detalle + '</article>';
+    /* <<< 3.1.79 */
   }
 
   function buscar(id) { return est.datos.pedidos.filter(function (p) { return p.id === id; })[0]; }
@@ -459,6 +539,9 @@
     /* <<< 3.1.69 listo para retirar */
     if (p.estado === 'Preparando' && tipo !== 'domicilio') return 'Hola ' + p.cliente_nombre + ', tu pedido ' + p.numero + ' ya se está preparando 👨‍🍳.' + (p.hora_estimada ? ' Estará listo a las ' + UI.hora(p.hora_estimada) + '.' : '') + ver;
     if (p.estado === 'Entregado' && tipo !== 'domicilio') return '¡Gracias por tu compra, ' + p.cliente_nombre + '! ' + neg + '\n⭐ Califícanos aquí: ' + link;
+    /* >>> 3.1.79 pago por verificar: pedir el comprobante con tono premium */
+    if (UI.esDigital(p.forma_pago) && !p.pago_verificado && (p.estado === 'Recibido' || p.estado === 'Preparando')) return 'Hola ' + p.cliente_nombre + ' 👋, recibimos tu pedido ' + p.numero + ' por ' + UI.dinero(p.total) + '. Aún no vemos tu pago en nuestra cuenta. Si ya pagaste, envíanos por aquí la foto del comprobante, por favor 🙏. Apenas lo confirmemos, empezamos a preparar.' + ver;
+    /* <<< 3.1.79 */
     var t = {
       'Recibido': 'Hola ' + p.cliente_nombre + ', recibimos tu pedido ' + p.numero + ' en ' + neg + '. Total: ' + UI.dinero(p.total) + '. ¡Gracias!' + (UI.esDigital(p.forma_pago) && !p.pago_verificado ? '\n🔒 Lo preparamos apenas confirmemos tu pago en nuestra cuenta (si pagaste desde otro banco puede tardar un poco).' : '') + ver + misPed,
       'Preparando': 'Hola ' + p.cliente_nombre + ', tu pedido ' + p.numero + ' ya se está preparando 👨‍🍳.' + (p.hora_estimada ? ' Hora estimada: ' + UI.hora(p.hora_estimada) + '.' : '') + ver,
@@ -490,6 +573,11 @@
     if (que === 'asignar') return asignar(boton, p);
     if (que === 'verificar') return verificar(boton, p);
     if (que === 'mas') return mas(boton, p);
+    /* >>> 3.1.79 comprobantes desde el panel */
+    if (que === 'ver_comprobante') return COMPROBANTE.ver(p, 0);
+    if (que === 'pedir_comprobante' || que === 'avisar') return UI.abrirWhatsApp(p.telefono, mensajeCliente(p));
+    if (que === 'subir_comprobante') return COMPROBANTE.subirDesdePanel(p, function () { cargar(); });
+    /* <<< 3.1.79 */
   }
 
   function preparaTrasVerificar() { return !APP.publico || APP.publico.verificar_antes_preparar !== 'NO'; } // 3.1.5
@@ -704,6 +792,14 @@
     var opciones = [['avisar', '💬 Avisar al cliente por WhatsApp'], ['llamar', '📞 Llamar al cliente']];
     var cerrado = p.estado === 'Entregado'; // 3.1.1: entregado = solo consultar
     if (p.tiene_foto) opciones.unshift(['foto', '📷 Ver foto de entrega']); // 3.1.3
+    /* >>> 3.1.79 */
+    if (UI.esDigital(p.forma_pago)) {
+      if (Number(p.comprobantes) > 0) opciones.unshift(['ver_comprobante', '🧾 Ver comprobante']);
+      if (Number(p.comprobantes) > 0 && APP.sesion.rol === 'dueno') opciones.push(['borrar_comprobante', '🗑️ Borrar comprobante (a pedido del cliente)']);
+      if (!p.pago_verificado && !cerrado) opciones.push(['pedir_comprobante', '🙏 Pedir comprobante por WhatsApp']);
+      if (!cerrado) opciones.push(['subir_comprobante', '📷 Subir comprobante']);
+    }
+    /* <<< 3.1.79 */
     if (p.clave_seguimiento && p.estado !== 'Anulado') opciones.push(['copiar', '🔗 Copiar enlace de seguimiento']);
     if (dom && !cerrado) opciones.push(['mapa', '🗺️ Ver en el mapa · ' + UI.fuenteUbicacion(p).replace(/^\S+\s/, '')], ['pedir_ubic', '📍 Pedir ubicación por WhatsApp'], ['ubicacion', '📋 Pegar ubicación que mandó']);
     if (dom && (p.estado === 'Recibido' || p.estado === 'Preparando' || p.estado === 'En camino')) opciones.push(['asignar', '🛵 ' + (p.motorizado_id ? 'Cambiar' : 'Asignar') + ' motorizado']);
@@ -726,7 +822,16 @@
       if (listo && UI.digitos(p.telefono)) UI.abrirWhatsApp(p.telefono, 'Hola ' + p.cliente_nombre + ', tu pedido ' + p.numero + ' tuvo un inconveniente y lo estamos alistando de nuevo. Disculpa la demora. ' + enlaceSeguimiento(p));
       return;
     }
-    if (op === 'avisar') return UI.abrirWhatsApp(p.telefono, mensajeCliente(p));
+    if (op === 'avisar' || op === 'pedir_comprobante') return UI.abrirWhatsApp(p.telefono, mensajeCliente(p));
+    /* >>> 3.1.79 */
+    if (op === 'ver_comprobante') return COMPROBANTE.ver(p, 0);
+    if (op === 'subir_comprobante') return COMPROBANTE.subirDesdePanel(p, function () { cargar(); });
+    if (op === 'borrar_comprobante') {
+      var porque = await UI.pedirDato({ icono: '🗑️', titulo: 'Borrar comprobante de ' + p.numero, etiqueta: 'Motivo (queda en la bitácora)', ph: 'El cliente pidió borrarlo', max: 200, validar: function (v) { return v.length >= 5 ? '' : 'Escriba el motivo (mínimo 5 letras).'; } });
+      if (porque === null) return;
+      est.mini = {}; return guardar(boton, 'comprobanteBorrar', { id: p.id, motivo: porque }, 'Comprobante borrado.');
+    }
+    /* <<< 3.1.79 */
     if (op === 'foto') return UI.verFotoEntrega(p.id, p.numero);
     if (op === 'copiar') return UI.copiar(enlaceSeguimiento(p), 'Enlace copiado. Pégalo en el chat del cliente.');
     if (op === 'llamar') { global.location.href = 'tel:+' + UI.digitos(p.telefono); return; }

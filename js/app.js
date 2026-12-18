@@ -161,7 +161,20 @@
       var v = APP.vistas[k];
       return '<button class="nav-btn" type="button" data-vista="' + k + '"><span class="ico" aria-hidden="true">' + v.icono + '</span>' + UI.esc(v.titulo) + '</button>';
     }).join('');
+    lineaVersiones();
   }
+  /* >>> 3.1.79 línea de versiones: «📱 Pantalla 3.1.79 · ☁️ Cloud 3.1.48» (ámbar si el script quedó viejo) */
+  function lineaVersiones() {
+    var el = document.getElementById('mp-version');
+    if (!el) { el = document.createElement('div'); el.id = 'mp-version'; var nav = UI.$('#navegacion'); nav.parentNode.insertBefore(el, nav.nextSibling); }
+    var c = window.APP_CONFIG || {}, n = APP.nube || {};
+    var viejo = typeof n.num === 'number' && n.num < (c.versionScriptEsperadaNum || 0);
+    var nube = typeof n.num === 'number' ? (n.version || String(n.num)) : '';
+    el.className = 'mp-version' + (viejo ? ' viejo' : '');
+    el.textContent = '📱 Pantalla ' + (c.versionPantalla || '') + (nube ? ' · ☁️ Cloud ' + nube + (viejo ? ' · actualiza el script' : '') : '');
+  }
+  document.addEventListener('mp-nube', lineaVersiones);
+  /* <<< 3.1.79 */
 
   function inicioPorRol(rol) { return rol === 'motorizado' ? 'entregas' : rol === 'cajero' ? 'pedidos' : 'inicio'; }
   function destinoIngreso(rol, hash, nuevoIngreso) {

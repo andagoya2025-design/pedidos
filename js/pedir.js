@@ -101,7 +101,9 @@
     var fin = (Number(a[0]) * 60 + Number(a[1]) + n) % 1440;
     return 'Entre ' + hora + ' y ' + ('0' + Math.floor(fin / 60)).slice(-2) + ':' + ('0' + (fin % 60)).slice(-2);
   }
-  function rangoPreparacion() { var n = (Number(cfg().minutos_preparacion) || 20) + Number((zonaElegida() || {}).minutos || 0); return n + ' a ' + (n + Math.max(10, Math.ceil((Number(cfg().ventana_minutos) || 30) / 3))) + ' min aprox.'; }
+  /* 3.1.79: una sola regla para el tiempo (al pedir y en el seguimiento): preparación + zona, hasta lo mismo + el margen de la ventana. */
+  function rangoMinutos(prep, zona) { var n = (Number(prep) || Number(cfg().minutos_preparacion) || 20) + (Number(zona) || 0); return [n, n + Math.max(10, Math.ceil((Number(cfg().ventana_minutos) || 30) / 3))]; }
+  function rangoPreparacion() { var m = rangoMinutos(0, (zonaElegida() || {}).minutos); return m[0] + ' a ' + m[1] + ' min aprox.'; }
 
 
   /* 3.1.7: cada cliente elige SU prefijo; no se cambia el país del negocio. */
@@ -931,7 +933,7 @@
       '<div class="campo" style="margin-top:12px"><label for="pe-cupon">Cupón de descuento</label><input class="entrada" id="pe-cupon" name="cupon" maxlength="30" autocapitalize="characters" spellcheck="false"><button class="btn secundario chico" type="button" id="pe-aplicar" style="margin-top:7px">Aplicar</button><span class="ayuda" id="pe-cupon-estado">Comprueba el descuento antes de enviar tu pedido.</span></div>' +
       '<div class="campo" style="margin-bottom:0"><label for="pe-notas">Nota para la cocina</label><textarea class="entrada" id="pe-notas" name="notas" maxlength="300" placeholder="Ej. sin ají"></textarea></div></details></div>' +
       '<div class="tarjeta"><div id="totales"></div>' +
-      '<label class="casilla"><input type="checkbox" name="acepta_privacidad" id="pe-privacidad"' + (checkoutMem['acepta_privacidad'] ? ' checked' : '') + '> <span>Acepto que usen mi nombre, celular y dirección solo para este pedido. <a href="privacidad.html" target="_blank" rel="noopener">Aviso de privacidad</a></span></label>' +
+      '<label class="casilla"><input type="checkbox" name="acepta_privacidad" id="pe-privacidad"' + (checkoutMem['acepta_privacidad'] ? ' checked' : '') + '> <span>Acepto que usen mi nombre, celular y dirección (y la foto de mi comprobante de pago, si la subo) solo para este pedido. <a href="privacidad.html" target="_blank" rel="noopener">Aviso de privacidad</a></span></label>' +
       '<label class="casilla"><input type="checkbox" id="pe-politicas"' + (checkoutMem['acepta_politicas'] ? ' checked' : '') + '> <span>Leí <a href="#" id="ver-politicas">cómo funciona el pedido</a> (pago, entrega y cambios).</span></label>' +
       '<label class="casilla"><input type="checkbox" name="acepta_promos"' + (checkoutMem['acepta_promos'] ? ' checked' : '') + '> <span>Quiero recibir promociones por WhatsApp (opcional).</span></label>' +
       '<button class="btn bloque btn-enviar" type="submit">Revisar pedido · <span id="total-boton"></span></button>' +
@@ -1307,16 +1309,16 @@
     paso = 4;
     var qrPedido = UI.qrUrl(UI.enlaceApp() + '#pedidos?ver=' + encodeURIComponent(p.numero), 360);
     cuerpo().innerHTML = '<div class="tarjeta exito-grande" data-exito-vigente style="margin-top:6px"><div class="ico confeti">🎉</div>' +
-      '<h2 style="margin:4px 0">¡Pedido recibido!</h2><p class="subtitulo" style="margin-bottom:6px">Tu número es</p>' +
+      '<h2 style="margin:4px 0">¡Pedido enviado al restaurante!</h2><p class="subtitulo" style="margin-bottom:6px">Tu número es</p>' +
       '<div class="numero-pedido">' + UI.esc(p.numero) + '</div>' +
       '<p style="margin:8px 0 0">Total: <b>' + UI.dinero(p.total) + '</b>' + (p.descuento ? ' · Descuento ' + UI.dinero(p.descuento) : '') + (p.premio ? ' · 🎁 Premio ' + UI.dinero(p.premio) : '') + '</p>' +
       (p.hora_llegada ? '<p class="subtitulo">Ventana solicitada: ' + UI.esc(UI.ventanaHora(p.hora_llegada, p.hora_ventana_fin, Number(cfg().ventana_minutos) || 30)) + ' aprox. Por confirmar.</p>' : '<p class="subtitulo">Tiempo orientativo: ' + UI.esc(rangoPreparacion()) + '</p>') +
       (p.forma_pago === 'deuna' && c.deuna_qr_url ? '<div class="pago-qr"><b>Paga con Deuna</b><img src="' + UI.esc(c.deuna_qr_url) + '" alt="QR de Deuna del local" referrerpolicy="no-referrer"><small>Monto: ' + UI.dinero(p.total) + ' · Referencia: ' + UI.esc(p.numero) + '</small>' +
         '<button class="btn borde chico" type="button" id="btn-guardar-qr">💾 Guardar QR</button><small>¿Pagas desde este mismo teléfono? Guarda el QR y en Deuna elige «Escanear» → «Galería».</small></div>' : '') +
       (p.forma_pago === 'transferencia' ? '<div style="text-align:left;margin-top:12px">' + tarjetasCuentasSolo(p) + '</div>' : '') +
-      (UI.esDigital(p.forma_pago) ? '<div class="politica-linea" style="text-align:left">🔒 <span><b>Tu pedido se prepara cuando confirmemos el pago en nuestra cuenta.</b> Envía el comprobante por WhatsApp para ubicarlo más rápido. Si pagas desde otro banco puede tardar un poco.</span></div>' : '') +
+      (UI.esDigital(p.forma_pago) ? '<div class="politica-linea" style="text-align:left">🔒 <span><b>Tu pedido se prepara cuando confirmemos el pago en nuestra cuenta.</b> Sube la foto de tu comprobante aquí abajo' + (UI.digitos(wa) ? ' o envíalo por WhatsApp' : '') + ' para ubicarlo más rápido. Si pagas desde otro banco puede tardar un poco.</span></div>' : '') +
       '<div class="acciones" style="margin-top:16px">' +
-      (UI.digitos(wa) ? '<button class="btn" type="button" id="btn-wa">💬 ' + (UI.esDigital(p.forma_pago) ? 'Enviar comprobante' : 'Avisar por WhatsApp') + '</button>' : '') +
+      (UI.digitos(wa) ? '<button class="btn' + (UI.esDigital(p.forma_pago) && global.COMPROBANTE ? ' borde' : '') + '" type="button" id="btn-wa">💬 ' + (UI.esDigital(p.forma_pago) ? (global.COMPROBANTE ? 'O envíalo por WhatsApp' : 'Enviar comprobante') : 'Avisar por WhatsApp') + '</button>' : '') +
       '<button class="btn borde" type="button" id="btn-seguir">🔎 Ver cómo va</button></div>' +
       (UI.tipoEntrega(p) === 'domicilio' && p.ubic_por_wa && UI.digitos(wa) ? '<div class="banda" style="margin-top:12px;text-align:left">💬 <span>Falta tu ubicación. Toca el botón y en el chat elige <b>📎 (o +) → Ubicación → Enviar mi ubicación actual</b>.</span></div><button class="btn bloque" type="button" id="btn-wa-ubic">📍 Enviar mi ubicación por WhatsApp</button>' : '') +
       (UI.tipoEntrega(p) !== 'domicilio' ? '<div class="qr-pedido"><img src="' + UI.esc(qrPedido) + '" alt="" width="150" height="150"><small>Muestra este código al llegar y te lo entregamos más rápido.</small></div>' : '') +
@@ -1396,11 +1398,11 @@
   function refrescarSeguimiento() {
     // El recibo visible debe conciliarse incluso sin pedidos activos o con un modal.
     actualizarExitoVigente(misPedidos(),{}, {},true);
-    if (document.hidden || navigator.onLine === false || !misPedidos().some(activo) || segEnCurso || document.querySelector('.velo') || document.querySelector('#seguimiento [aria-busy="true"]')) return;
+    if (document.hidden || navigator.onLine === false || !misPedidos().some(activo) || segEnCurso || document.querySelector('.velo') || document.querySelector('#seguimiento [aria-busy="true"]') || (global.COMPROBANTE && global.COMPROBANTE.ocupado())) return;
     if (DATOS.ocupado()) return;
     var clave = misPedidos().filter(activo).map(identidadSeguimiento).sort().join('|');
     vigiaSeg(clave, function () {
-      if (document.hidden || navigator.onLine === false || document.querySelector('.velo') || document.querySelector('#seguimiento [aria-busy="true"]')) return false;
+      if (document.hidden || navigator.onLine === false || document.querySelector('.velo') || document.querySelector('#seguimiento [aria-busy="true"]') || (global.COMPROBANTE && global.COMPROBANTE.ocupado())) return false;
       return pintarSeguimiento(false, true);
     }, 15000).catch(function(){});
   }
@@ -1495,6 +1497,8 @@
     avisosCliente(function(a){var actuales=misPedidos();a.conservar(actuales);act.forEach(function(x){if(actuales.some(function(y){return identidadSeguimiento(y)===identidadSeguimiento(x);}))a.observar(x,res[x.n],solicitudesPorPedido[x.n]);});});
     if (automatico && (document.hidden || document.querySelector('.velo') || document.querySelector('#seguimiento [aria-busy="true"]'))) return false;
     actualizarExitoVigente(lista,res,solicitudesPorPedido);
+    /* 3.1.79: cuando el local ya empezó a preparar, la tarjeta «Pedido enviado» ya no hace falta: queda el seguimiento. */
+    (function () { var ev = cuerpo() && cuerpo().querySelector('[data-exito-vigente]'), rr = ev && exitoVigente && res[exitoVigente.numero]; if (rr && ['Preparando', 'En camino', 'Entregado'].indexOf(rr.estado) >= 0) ev.style.display = 'none'; })();
     var acceso = $('#btn-mi-pedido'); if (acceso) { acceso.hidden = !act.length; acceso.textContent = 'Mi pedido activo (' + act.length + ')'; }
     var abiertosPrevios=UI.$$('[data-pedido-desplegable][open]',cont).map(function(d){return d.getAttribute('data-pedido-desplegable');});
     var habiaDesplegables=UI.$$('[data-pedido-desplegable]',cont).length>0;
@@ -1555,6 +1559,7 @@
     });
     UI.$$('[data-seg-act]', cont).forEach(function (b) { b.addEventListener('click', function (e) { UI.trabajando(e.currentTarget, function () { return pintarSeguimiento(true); }); }); });
     UI.$$('[data-calificar]', cont).forEach(function (b) { b.addEventListener('click', function () { var x = lista.filter(function (y) { return y.n === b.getAttribute('data-calificar'); })[0]; if (x) calificar({ numero: x.n, telefono: x.tel || (checkoutMem['cliente'] || {}).telefono || '', s: x.s }); }); });
+    if (global.COMPROBANTE) global.COMPROBANTE.enlazar(cont); /* 3.1.79: tarjeta «Sube tu comprobante» */
     UI.$$('[data-comprobante]', cont).forEach(function (b) { b.addEventListener('click', function () { var p = res[b.getAttribute('data-comprobante')]; if (p) UI.abrirWhatsApp(cfg().whatsapp, 'Hola, envío el comprobante del pedido *' + p.numero + '* por ' + UI.dinero(p.total) + (p.cuenta_pago ? ' (a ' + p.cuenta_pago + ')' : '') + '. 👇'); }); });
     UI.$$('[data-guardar-qr-seg]',cont).forEach(function(b){b.addEventListener('click',function(){var n=b.getAttribute('data-guardar-qr-seg'),p=res[n];if(p&&p.estado!=='Anulado'&&!p.pago_verificado&&Array.isArray(solicitudesPorPedido[n])&&!solicitudAbierta(solicitudesPorPedido[n]))UI.trabajando(b,function(){return guardarQR(cfg().deuna_qr_url,n);});});});
     UI.$$('[data-comprobante-ajuste]',cont).forEach(function(b){b.addEventListener('click',function(){var n=b.getAttribute('data-comprobante-ajuste'),p=res[n],sol=solicitudAbierta(solicitudesPorPedido[n]);if(p&&p.pago_verificado&&sol&&sol.estado==='Confirmada cliente'&&sol.cotizacion&&sol.cotizacion.adicional>0)UI.abrirWhatsApp(cfg().whatsapp,'Hola, envío comprobante del ajuste del pedido '+n+' por '+UI.dinero(sol.cotizacion.adicional)+'.');});});
@@ -1848,13 +1853,14 @@
         (r.estado !== 'Entregado' && !listoYa ? '<p class="item-sub" style="margin:6px 0 0">' +
           (r.ventana_fin ? 'Ventana solicitada: <b>' + UI.esc(UI.ventanaHora(r.hora_estimada, r.ventana_fin, Number(cfg().ventana_minutos) || 30)) + ' aprox.</b> Sujeta a confirmación.' :
             r.estado === 'En camino' ? (r.eta_moto ? '<b>Llega en unos ' + r.eta_moto.desde + ' a ' + r.eta_moto.hasta + ' min.</b> Tiempo orientativo; puede variar.' : (r.en_camino ? 'Salió hace ' + UI.minutosDesde(r.en_camino) + ' min. ' + (UI.minutosDesde(r.en_camino) > (Number(cfg().minutos_preparacion) || 20) + 30 ? 'Hay más tráfico de lo normal; seguimos atentos a tu entrega.' : 'Te avisaremos si hay cambios.') : 'Pronto estará en camino.')) :
-            'Tiempo aproximado: <b>' + ((Number(r.tiempo_preparacion) || 20) + (Number(r.tiempo_zona) || 0)) + ' a ' + ((Number(r.tiempo_preparacion) || 20) + (Number(r.tiempo_zona) || 0) + 10) + ' min.</b> Puede variar') + '</p>' : '')) +
+            'Tiempo aproximado: <b>' + rangoMinutos(r.tiempo_preparacion, r.tiempo_zona).join(' a ') + ' min.</b> Puede variar') + '</p>' : '')) +
       detalleSeguimiento(r,x) +
       (digital ? (solicitudAbierta(solicitudes)||!Array.isArray(solicitudes)?'<div class="pago-estado espera">Espera a resolver la modificación antes de enviar otro pago.</div>':r.pago_verificado
         ? '<div class="pago-estado ok">✅ <span><b>Pago confirmado en nuestra cuenta.</b>' + (r.estado === 'Recibido' ? ' El restaurante ya puede revisar tu pedido.' : '') + '</span></div>'
         : '<div class="pago-estado espera">⏳ <span><b>Pago por confirmar.</b> Tu pedido se prepara cuando confirmemos el pago de <b>' + UI.esc(UI.dinero(r.total)) + '</b> en nuestra cuenta' + (r.cuenta_pago ? ' (' + UI.esc(r.cuenta_pago) + ')' : '') + '. Si pagaste desde otro banco puede tardar un poco.</span></div>' +
           (r.forma_pago === 'transferencia' ? tarjetasCuentasSolo(r) : r.forma_pago==='deuna'&&cfg().deuna_qr_url?'<div class="pago-qr"><b>Paga con Deuna</b><img src="'+UI.esc(cfg().deuna_qr_url)+'" alt="QR de Deuna del local" referrerpolicy="no-referrer"><small>Monto: '+UI.esc(UI.dinero(r.total))+' · Referencia: '+UI.esc(r.numero)+'</small><button class="btn borde chico" type="button" data-guardar-qr-seg="'+UI.esc(r.numero)+'">Guardar QR</button></div>':'') +
-          (UI.digitos(cfg().whatsapp) ? '<button class="btn chico bloque" type="button" data-comprobante="' + UI.esc(r.numero) + '" style="margin-top:8px">💬 Enviar comprobante por WhatsApp</button>' : '')) : '') +
+          (global.COMPROBANTE ? global.COMPROBANTE.tarjeta(r, x) : '') +
+          (UI.digitos(cfg().whatsapp) ? '<button class="btn chico bloque' + (global.COMPROBANTE ? ' borde' : '') + '" type="button" data-comprobante="' + UI.esc(r.numero) + '" style="margin-top:8px">💬 ' + (global.COMPROBANTE ? 'O envíalo por WhatsApp' : 'Enviar comprobante por WhatsApp') + '</button>' : '')) : '') +
       (r.motorizado ? tarjetaMoto(r.motorizado) : '') +
       (r.codigo_entrega ? '<div class="codigo-entrega"><span>🔢 Tu código de entrega</span><b>' + UI.esc(r.codigo_entrega) + '</b><small>Dáselo al motorizado solo cuando tengas tu pedido en la mano.</small></div>' : '') +
       /* 3.1.67: el QR del pedido también se ve en el seguimiento (retiro/mesa) mientras el pedido siga activo. */

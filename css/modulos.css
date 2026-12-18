@@ -894,3 +894,65 @@ details.otras-fechas[open] summary { margin-bottom: 10px; }
   .mip-premium-admin #app .navegacion { overflow-y: auto; }
   .mip-premium-admin #contenido .bienvenida { padding: 30px; }
 }
+
+/* >>> 3.1.79 panel premium en filas (boceto aprobado) · terracota #C2410C · crema #F4EFE8 */
+.mp-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.mp-tabs::-webkit-scrollbar { display: none; }
+.mp-tab { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--borde); background: var(--tarjeta, #fff); color: var(--texto); border-radius: 999px; font: 600 14px/1 inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.mp-tab[aria-selected="true"] { background: #C2410C; border-color: #C2410C; color: #fff; }
+.mp-n { min-width: 22px; padding: 3px 7px; border-radius: 999px; background: rgba(120,100,80,.14); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+.mp-tab[aria-selected="true"] .mp-n { background: rgba(255,255,255,.25); }
+.mp-filas { display: flex; flex-direction: column; gap: 8px; }
+.mp-cabeza, .mp-resumen { display: grid; grid-template-columns: 128px 150px minmax(0,1.2fr) minmax(0,1.4fr) 84px minmax(120px,160px) 24px; gap: 12px; align-items: center; }
+.mp-cabeza { padding: 0 16px 0 20px; font-size: 12px; letter-spacing: .06em; color: var(--texto-2); font-weight: 700; }
+.mp-cabeza .der { text-align: right; }
+.fila-pedido { position: relative; padding: 0; border-left: 5px solid var(--borde); border-radius: 12px; background: var(--tarjeta, #fff); border-top: 1px solid var(--borde); border-right: 1px solid var(--borde); border-bottom: 1px solid var(--borde); overflow: hidden; }
+.fila-pedido.est-f-est-recibido { border-left-color: #C2410C; }
+.fila-pedido.est-f-est-preparando { border-left-color: #D97706; }
+.fila-pedido.est-f-est-camino { border-left-color: #2563EB; }
+.fila-pedido.est-f-est-entregado { border-left-color: #15803D; }
+.fila-pedido.est-f-est-anulado { border-left-color: #9CA3AF; opacity: .8; }
+.fila-pedido.atrasado { box-shadow: 0 0 0 2px rgba(220,38,38,.35); }
+.mp-resumen { padding: 12px 16px 12px 15px; cursor: pointer; min-height: 64px; }
+.mp-resumen:focus-visible { outline: 3px solid #C2410C; outline-offset: -3px; }
+.mp-c { min-width: 0; font-size: 14px; }
+.mp-ped, .mp-cli { display: flex; flex-direction: column; gap: 2px; }
+.mp-ped .reloj, .mp-cli span { color: var(--texto-2); font-size: 14px; }
+.mp-cli b, .mp-cli span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-pago { display: flex; flex-wrap: wrap; gap: 4px; }
+.mp-sello { display: inline-block; padding: 4px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #EEE9E2; color: #4B4339; }
+.mp-sello.ok { background: #DCFCE7; color: #166534; }
+.mp-sello.aviso { background: #FEF3C7; color: #92400E; }
+.mp-total { text-align: right; font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; }
+.mp-principal .btn { width: 100%; min-height: 44px; }
+.mp-flecha { color: var(--texto-2); font-size: 18px; text-align: center; }
+.mp-detalle { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.3fr); gap: 18px; padding: 14px 18px 16px 20px; border-top: 1px dashed var(--borde); background: #F4EFE8; }
+[data-tema="oscuro"] .mp-detalle, .oscuro .mp-detalle { background: rgba(255,255,255,.04); }
+.mp-tit { font-size: 12px; letter-spacing: .06em; font-weight: 700; color: var(--texto-2); margin-bottom: 6px; }
+.mp-sub { margin-top: 8px; font-size: 14px; color: var(--texto-2); overflow-wrap: anywhere; }
+.mp-vacio { font-size: 14px; color: var(--texto-2); padding: 18px 12px; border: 1px dashed var(--borde); border-radius: 10px; text-align: center; }
+.mp-mini { display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; width: 100%; min-height: 120px; padding: 8px; border: 1px solid var(--borde); border-radius: 10px; background: #fff; cursor: zoom-in; color: var(--texto-2); font-size: 14px; }
+.mp-mini img { max-width: 100%; max-height: 160px; border-radius: 6px; object-fit: contain; }
+.mp-pdf { font-size: 22px; font-weight: 700; color: #C2410C; }
+.mp-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.mp-botones .btn { min-height: 44px; flex: 1 1 150px; }
+.mp-porverificar { border-color: #D97706; }
+.mp-acc .pago-bloqueo { background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; border-radius: 10px; padding: 10px 12px; font-size: 14px; display: flex; gap: 8px; }
+.mp-cuenta { margin-left: 6px; min-width: 22px; padding: 2px 7px; border-radius: 999px; background: #DC2626; color: #fff; font-size: 13px; font-weight: 700; text-align: center; line-height: 1.4; }
+.mp-version { position: fixed; z-index: 5; left: 14px; bottom: calc(10px + var(--abajo, 0px)); font-size: 12px; color: var(--texto-2); display: none; max-width: 210px; }
+.mp-version.viejo { color: #92400E; background: #FEF3C7; padding: 6px 8px; border-radius: 8px; font-weight: 600; font-size: 13px; }
+@media (max-width: 899px) { .mp-version { position: static; display: block; max-width: none; text-align: center; padding: 4px 12px calc(96px + var(--abajo, 0px)); } #contenido { padding-bottom: 8px !important; } }
+@media (min-width: 900px) { .mp-version { display: block; } }
+@media (max-width: 1099px) {
+  .mp-cabeza { display: none; }
+  .mp-resumen { grid-template-columns: auto minmax(0,1fr) auto; grid-template-areas: "est ped tot" "cli cli cli" "pag pag pag" "pri pri flc"; row-gap: 8px; padding: 12px; }
+  .mp-estado { grid-area: est; } .mp-ped { grid-area: ped; } .mp-total { grid-area: tot; }
+  .mp-cli { grid-area: cli; flex-direction: row; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .mp-cli b, .mp-cli span { white-space: normal; }
+  .mp-pago { grid-area: pag; } .mp-principal { grid-area: pri; } .mp-flecha { grid-area: flc; align-self: center; min-width: 44px; }
+  .mp-detalle { grid-template-columns: minmax(0,1fr); gap: 14px; padding: 14px 12px 16px; }
+  .mp-botones .btn { flex: 1 1 100%; }
+}
+@media (max-width: 380px) { .mp-resumen { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "est tot" "ped ped" "cli cli" "pag pag" "pri flc"; } }
+@media (max-width: 899px) { #contenido { padding-bottom: calc(96px + var(--abajo, 0px)); } }
+/* <<< 3.1.79 */

@@ -12,7 +12,7 @@ const BLOQUES={
  "pedir.html":[[L('publico'),'']],
  "sw.js":[["  'js/licencia.js',\n",'']]
 };
-module.exports.NUEVOS=['js/licencia.js'];
+module.exports.NUEVOS=['js/licencia.js'].concat(require('./proteger-comprobantes-pantalla.cjs').NUEVOS); // 3.1.79: + js/comprobante.js
 module.exports.BLOQUES=BLOQUES;
 module.exports.revertir=function(archivo,contenido){
  contenido=require('./proteger-enlaces-negocio-pantalla.cjs').revertir(archivo,contenido); // 3.1.78: primero los enlaces con el negocio

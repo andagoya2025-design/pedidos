@@ -112,7 +112,11 @@
   async function pintarNegocio(forzar) {
     var r = await traerConfig(forzar);
     var c = r.config;
-    cuerpo().innerHTML =
+    /* >>> 3.1.79 acceso directo a los ajustes de pago y comprobantes */
+    var atajoPagos = '<div class="banda" style="margin-bottom:12px">💳 <span>Cuentas, Deuna, efectivo y días que se guarda el comprobante: <a href="#menu?p=enlace" id="cf-atajo-pagos"><b>abrir Ajustes de pago</b></a>.</span></div>';
+    if (!pintarNegocio.atajo) { pintarNegocio.atajo = true; document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('#cf-atajo-pagos'); if (a) { e.preventDefault(); APP.ir('menu?p=enlace'); } }); }
+    /* <<< 3.1.79 */
+    cuerpo().innerHTML = atajoPagos +
       '<form id="form-negocio" class="rejilla" autocomplete="off">' +
       '<div class="tarjeta"><h3 style="margin-top:0">Marca</h3>' +
       campo('negocio_nombre', 'Nombre del negocio', c.negocio_nombre) +
