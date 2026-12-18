@@ -115,9 +115,9 @@ async function recorrer(w,h,url){
  await page.locator('.cmp-barra').waitFor();
  const ancho0=await page.locator('.cmp-marco img').evaluate(e=>e.getBoundingClientRect().width);
  await page.locator('[data-z="+"]').click();await page.locator('[data-z="+"]').click();
- assert.equal((await page.locator('[data-zn]').innerText()).trim(),'200%','dos acercamientos = 200%');
+ assert.equal((await page.locator('[data-zn]').innerText()).trim(),'120%','dos acercamientos = 120 % (3.1.84: pasos de 10 %)');
  const ancho1=await page.locator('.cmp-marco img').evaluate(e=>e.getBoundingClientRect().width);
- assert.ok(ancho1>ancho0*1.5,'la foto crece al acercar ('+Math.round(ancho0)+'→'+Math.round(ancho1)+')');
+ assert.ok(ancho1>ancho0*1.15,'la foto crece al acercar (3.1.84: +20 %) ('+Math.round(ancho0)+'→'+Math.round(ancho1)+')');
  await page.locator('[data-z="-"]').click();await page.locator('[data-z="-"]').click();await page.locator('[data-z="-"]').click();
  assert.equal((await page.locator('[data-zn]').innerText()).trim(),'100%','no baja de 100%');
  await page.locator('[data-rot]').click();

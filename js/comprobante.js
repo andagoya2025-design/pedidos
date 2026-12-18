@@ -245,38 +245,70 @@
               '<button type="button" data-rot aria-label="Girar la foto">' + UI.ico('girar') + '<span>Girar</span></button>' +
               '<button type="button" data-full aria-label="Pantalla completa">' + UI.ico('pantalla') + '<span data-fulltxt>Pantalla</span></button>' +
               '<a class="cmp-desc" href="' + r.imagen + '" download="comprobante-' + esc(r.numero) + '.jpg" aria-label="Descargar el comprobante">' + UI.ico('descargar') + '<span>Descargar</span></a></div>';
-            caja.innerHTML = (pdf ? '<a class="btn" target="_blank" rel="noopener" href="' + r.imagen + '">Abrir el PDF</a>' : barra + '<div class="cmp-marco" data-marco><img src="' + r.imagen + '" alt="Comprobante del pedido ' + esc(r.numero) + '" draggable="false"></div>') +
+            caja.innerHTML = (pdf ? '<a class="btn" target="_blank" rel="noopener" href="' + r.imagen + '">Abrir el PDF</a>' : barra + '<input type="range" class="cmp-rango" data-rango min="100" max="400" step="5" value="100" aria-label="Acercar o alejar la foto"><div class="cmp-marco" data-marco><img src="' + r.imagen + '" alt="Comprobante del pedido ' + esc(r.numero) + '" draggable="false"></div>') +
               '<div class="cmp-pie">' + (r.total > 1 ? 'Foto ' + (r.n + 1) + ' de ' + r.total + ' · ' : '') + (r.subido ? 'Subido el ' + esc(UI.fechaHora(r.subido)) : '') + (r.subio ? ' por ' + esc(r.subio) : '') + (r.ref ? '<br>Referencia: <b>' + esc(r.ref) + '</b>' : '') + '</div>' +
               (r.total > 1 ? '<div class="cmp-nav">' + (r.n > 0 ? '<button class="btn borde chico" type="button" data-cmp-ant>◀ Anterior</button>' : '') + (r.n < r.total - 1 ? '<button class="btn borde chico" type="button" data-cmp-sig>Siguiente ▶</button>' : '') + '</div>' : '');
             var im = caja.querySelector('[data-marco] img');
             if (im) {
               var zoom = 1, giro = 0, zn = caja.querySelector('[data-zn]'), full = caja.querySelector('[data-full]'), marco = caja.querySelector('[data-marco]'), ft = caja.querySelector('[data-fulltxt]');
-              /* 3.1.83: a 100 % la foto se AJUSTA entera al marco con su proporción original (object-fit: contain, por CSS); solo con zoom > 100 % toma ancho propio y se desplaza. Antes forzaba width:100% y la deformaba. */
+              /* 3.1.83: a 100 % la foto se AJUSTA entera al marco con su proporción original (object-fit: contain, por CSS).
+                 3.1.84: el zoom es FINO y relativo a ese tamaño ajustado (10 % en 10 %, barrita, rueda, pellizco, doble clic) y se centra
+                 en el punto que se mira: cw/ch = tamaño de la foto ajustada; con zoom z la foto mide z·cw de ancho (así 110 % se ve apenas más grande). */
+              var rango = caja.querySelector('[data-rango]');
+              var ajustada = function () { var W = marco.clientWidth, H = marco.clientHeight, rr = (im.naturalWidth && im.naturalHeight) ? im.naturalWidth / im.naturalHeight : 1, cw = Math.min(W, H * rr); return { W: W, H: H, r: rr, cw: cw, ch: cw / rr }; };
               var aplicar = function () {
-                var ajuste = zoom <= 1, tr = '';
+                var ajuste = zoom <= 1, tr = '', f = ajustada();
                 marco.classList.toggle('cmp-ajuste', ajuste);
                 if (ajuste) {
                   im.style.width = ''; im.style.maxWidth = '';
                   if (giro) {
                     var q = 1;
-                    if (giro % 180 && im.naturalWidth && marco.clientWidth) { var W = marco.clientWidth, H = marco.clientHeight, rr = im.naturalWidth / im.naturalHeight, cw = Math.min(W, H * rr), ch = cw / rr; q = Math.min(W / ch, H / cw); }
+                    if (giro % 180 && im.naturalWidth && f.W) q = Math.min(f.W / f.ch, f.H / f.cw);
                     tr = 'rotate(' + giro + 'deg)' + (q !== 1 ? ' scale(' + q + ')' : '');
                   }
-                } else { im.style.width = (zoom * 100) + '%'; im.style.maxWidth = 'none'; if (giro) tr = 'rotate(' + giro + 'deg)'; }
-                im.style.transform = tr; zn.textContent = Math.round(zoom * 100) + '%';
+                } else { im.style.width = Math.round(zoom * f.cw) + 'px'; im.style.maxWidth = 'none'; if (giro) tr = 'rotate(' + giro + 'deg)'; }
+                im.style.transform = tr; zn.textContent = Math.round(zoom * 100) + '%'; if (rango) rango.value = String(Math.round(zoom * 100));
+              };
+              /* cambia el zoom y deja bajo el cursor (o el centro) el mismo punto de la foto */
+              var poner = function (z, cx, cy) {
+                z = Math.max(1, Math.min(4, Math.round(z * 100) / 100));
+                if (z === zoom) return;
+                var mr = marco.getBoundingClientRect(), f = ajustada(), px = (cx === undefined ? mr.left + mr.width / 2 : cx), py = (cy === undefined ? mr.top + mr.height / 2 : cy), fx = 0.5, fy = 0.5;
+                if (!giro) {
+                  var iw, ih, il, it;
+                  if (zoom <= 1) { iw = f.cw; ih = f.ch; il = mr.left + (f.W - f.cw) / 2; it = mr.top + (f.H - f.ch) / 2; }
+                  else { var ir = im.getBoundingClientRect(); iw = ir.width; ih = ir.height; il = ir.left; it = ir.top; }
+                  fx = Math.max(0, Math.min(1, (px - il) / iw)); fy = Math.max(0, Math.min(1, (py - it) / ih));
+                }
+                zoom = z; aplicar();
+                if (zoom > 1) {
+                  var wN = zoom * f.cw, hN = wN / f.r;
+                  marco.scrollLeft = wN > f.W ? fx * wN - (px - mr.left) : 0;
+                  marco.scrollTop = hN > f.H ? fy * hN - (py - mr.top) : 0;
+                } else { marco.scrollLeft = 0; marco.scrollTop = 0; }
               };
               im.addEventListener('load', function () { aplicar(); });
-              Array.prototype.forEach.call(caja.querySelectorAll('[data-z]'), function (b) { b.onclick = function () { zoom = Math.max(1, Math.min(4, Math.round((zoom + (b.getAttribute('data-z') === '+' ? 0.5 : -0.5)) * 10) / 10)); aplicar(); }; });
-              zn.onclick = function () { zoom = 1; giro = 0; aplicar(); marco.scrollLeft = 0; marco.scrollTop = 0; };
+              Array.prototype.forEach.call(caja.querySelectorAll('[data-z]'), function (b) { b.onclick = function () { poner(zoom + (b.getAttribute('data-z') === '+' ? 0.1 : -0.1)); }; });
+              if (rango) rango.addEventListener('input', function () { poner(Number(rango.value) / 100); });
+              zn.onclick = function () { giro = 0; if (zoom === 1) aplicar(); else poner(1); marco.scrollLeft = 0; marco.scrollTop = 0; };
               caja.querySelector('[data-rot]').onclick = function () { giro = (giro + 90) % 360; aplicar(); };
               full.onclick = function () { var on = !caja.classList.contains('cmp-full'); caja.classList.toggle('cmp-full', on); if (ft) ft.textContent = on ? 'Salir' : 'Pantalla'; full.setAttribute('aria-label', on ? 'Salir de pantalla completa' : 'Pantalla completa'); setTimeout(aplicar, 0); };
-              /* arrastrar para mover la foto cuando está acercada (con el dedo el navegador ya la mueve y permite pellizcar) */
+              /* rueda del mouse: acerca/aleja de a poco donde está el cursor */
+              marco.addEventListener('wheel', function (e) { e.preventDefault(); poner(zoom + (e.deltaY < 0 ? 1 : -1) * Math.min(0.25, Math.max(0.05, Math.abs(e.deltaY) / 800)), e.clientX, e.clientY); }, { passive: false });
+              /* doble clic / doble toque: acerca a 200 % donde se toca; otro doble clic vuelve a ajustar */
+              im.addEventListener('dblclick', function (e) { if (zoom === 1) poner(2, e.clientX, e.clientY); else poner(1); });
+              /* pellizco con dos dedos */
+              var pz = null, dist = function (t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); };
+              marco.addEventListener('touchstart', function (e) { if (e.touches.length === 2) pz = { d: dist(e.touches), z: zoom }; }, { passive: true });
+              marco.addEventListener('touchmove', function (e) { if (pz && e.touches.length === 2) { e.preventDefault(); poner(pz.z * dist(e.touches) / pz.d, (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2); } }, { passive: false });
+              marco.addEventListener('touchend', function (e) { if (e.touches.length < 2) pz = null; }, { passive: true });
+              window.addEventListener('resize', function () { if (document.contains(im)) aplicar(); });
+              /* arrastrar para mover la foto cuando está acercada (con un dedo el navegador ya la mueve) */
               var arr = null;
               marco.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' || zoom <= 1) return; arr = { x: e.clientX, y: e.clientY, l: marco.scrollLeft, t: marco.scrollTop }; marco.classList.add('arrastrando'); try { marco.setPointerCapture(e.pointerId); } catch (x) {} });
               marco.addEventListener('pointermove', function (e) { if (!arr) return; marco.scrollLeft = arr.l - (e.clientX - arr.x); marco.scrollTop = arr.t - (e.clientY - arr.y); });
               var soltar = function () { arr = null; marco.classList.remove('arrastrando'); };
               marco.addEventListener('pointerup', soltar); marco.addEventListener('pointercancel', soltar);
-              im.onclick = function () { if (zoom === 1) full.click(); };
               aplicar();
             }
             var a = caja.querySelector('[data-cmp-ant]'), s = caja.querySelector('[data-cmp-sig]');

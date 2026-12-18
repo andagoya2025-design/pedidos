@@ -63,7 +63,7 @@ async function recorrer(w,h,url){
   assert.equal(vi.ventScroll,false,'la ventana NO tiene su propia barra de desplazamiento (una sola zona con scroll)');assert.ok(vi.pie,'el pie «Subido el…» se ve siempre');assert.match(vi.pieTxt,/Subido el/);assert.match(vi.pieTxt,/123456/);
   vi.bar.forEach(b=>{assert.ok(b[0]>=44&&b[1],'botón del visor de 44 px o más y dentro de la ventana ('+b+')');});assert.ok(new Set(vi.bar.map(b=>b[0])).size===1,'todos los botones del visor del mismo alto');
   assert.ok(vi.x[0]>=44&&vi.x[1]>=44,'cerrar de 44 px');assert.ok(vi.ov<=1,'visor sin desborde horizontal');assert.match(vi.desc,/rgb\(194, 65, 12\)/,'«Descargar» es la acción principal');
-  await page.locator('[data-z="+"]').click();await page.locator('[data-z="+"]').click();assert.equal((await page.locator('[data-zn]').innerText()).trim(),'200%');
+  await page.locator('[data-z="+"]').click();await page.locator('[data-z="+"]').click();assert.equal((await page.locator('[data-zn]').innerText()).trim(),'120%','dos acercamientos = 120 % (pasos de 10 %)');
   await page.locator('[data-zn]').click();assert.equal((await page.locator('[data-zn]').innerText()).trim(),'100%','tocar el porcentaje vuelve a ajustar');
   await page.screenshot({path:`capturas-premium/visor-${w}.png`});
   await page.locator('[data-full]').click();assert.equal(await page.locator('[data-cmp-visor]').evaluate(e=>e.classList.contains('cmp-full')),true);await page.locator('[data-full]').click();

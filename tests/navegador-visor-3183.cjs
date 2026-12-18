@@ -1,4 +1,4 @@
-/* 3.1.83 — La foto del comprobante en el visor NO se deforma ni se recorta: a 100 % se ve entera con su proporción original
+/* 3.1.83/3.1.84 — La foto del comprobante en el visor NO se deforma ni se recorta: a 100 % se ve entera con su proporción original
    (foto vertical y horizontal; 360/430/1366), con zoom conserva la proporción, y al girar sigue entera. Datos ficticios, sin escrituras reales. */
 'use strict';
 const fs=require('fs'),path=require('path'),http=require('http'),assert=require('node:assert/strict');
@@ -26,10 +26,28 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
       assert.ok(m.cw<=m.fw+1&&m.ch<=m.fh+1,t+': contenido dentro del marco');
       assert.ok(m.ov<=1,t+': sin desborde horizontal');
       assert.ok(m.fh>=200,t+': marco de al menos 200 px de alto ('+Math.round(m.fh)+')');
-      /* zoom 200 %: conserva la proporción y permite desplazar */
-      await page.locator('[data-z="+"]').click();await page.locator('[data-z="+"]').click();await page.waitForTimeout(150);
-      m=await med();assert.ok(Math.abs(m.bw/m.bh-m.r)<0.02,t+': con zoom conserva la proporción '+(m.bw/m.bh).toFixed(3)+' vs '+m.r.toFixed(3));
+      /* zoom FINO (3.1.84): un «+» = 110 % (apenas más grande), barrita, rueda y doble clic; conserva la proporción */
+      assert.equal(await page.locator('[data-rango]').count(),1,t+': hay barrita de zoom');
+      const cw0=m.cw;
+      await page.locator('[data-z="+"]').click();await page.waitForTimeout(150);
+      assert.equal((await page.locator('[data-zn]').innerText()).trim(),'110%',t+': un «+» sube de 100 a 110 %');
+      m=await med();assert.ok(Math.abs(m.bw/cw0-1.1)<0.03,t+': a 110 % la foto mide ~1,1× la ajustada ('+(m.bw/cw0).toFixed(3)+')');
+      assert.ok(Math.abs(m.bw/m.bh-m.r)<0.02,t+': a 110 % conserva la proporción');
+      await page.locator('[data-zn]').click();await page.waitForTimeout(100);
+      await page.locator('[data-rango]').evaluate(el=>{el.value='400';el.dispatchEvent(new Event('input',{bubbles:true}));});await page.waitForTimeout(150);
+      m=await med();assert.equal((await page.locator('[data-zn]').innerText()).trim(),'400%',t+': la barrita llega a 400 %');
+      assert.ok(Math.abs(m.bw/m.bh-m.r)<0.02,t+': con zoom conserva la proporción '+(m.bw/m.bh).toFixed(3)+' vs '+m.r.toFixed(3));
       assert.ok(m.bw>m.fw,t+': con zoom la foto es mayor que el marco (se arrastra)');
+      await page.locator('[data-zn]').click();await page.waitForTimeout(100);
+      /* rueda: acerca de a poco (nunca salta) */
+      const mc=await page.locator('.cmp-marco').boundingBox();await page.mouse.move(mc.x+mc.width/2,mc.y+mc.height/2);await page.mouse.wheel(0,-120);await page.waitForTimeout(150);
+      const zr=parseInt(await page.locator('[data-zn]').innerText(),10);assert.ok(zr>100&&zr<=130,t+': una vuelta de rueda acerca de a poco ('+zr+' %)');
+      await page.locator('[data-zn]').click();await page.waitForTimeout(100);
+      /* doble clic: 200 % y el punto tocado se queda bajo el cursor (cuando hay desplazamiento) */
+      m=await med();const fr=await page.locator('.cmp-marco').boundingBox(),cl=fr.x+(m.fw-m.cw)/2,ct=fr.y+(m.fh-m.ch)/2,px=cl+0.6*m.cw,py=ct+0.6*m.ch;
+      await page.mouse.dblclick(px,py);await page.waitForTimeout(200);
+      assert.equal((await page.locator('[data-zn]').innerText()).trim(),'200%',t+': doble clic = 200 %');
+      if(2*m.cw>m.fw+4&&2*m.ch>m.fh+4){const ir=await page.locator('.cmp-marco img').boundingBox();assert.ok(Math.abs((px-ir.x)/ir.width-0.6)<0.04&&Math.abs((py-ir.y)/ir.height-0.6)<0.04,t+': el punto tocado queda bajo el cursor');}
       await page.locator('[data-zn]').click();await page.waitForTimeout(150);m=await med();assert.ok(m.dentro&&!m.sv,t+': tocar el porcentaje vuelve a ajustar');
       /* girar 90°: sigue entera */
       await page.locator('[data-rot]').click();await page.waitForTimeout(250);m=await med();
@@ -37,6 +55,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
       /* pantalla completa: entera */
       await page.locator('[data-rot]').click();await page.locator('[data-rot]').click();await page.locator('[data-rot]').click();
       await page.locator('[data-full]').click();await page.waitForTimeout(250);m=await med();assert.ok(m.dentro&&!m.sv&&m.of==='contain',t+': pantalla completa entera');
+      const barra=await page.evaluate(()=>[...document.querySelectorAll('.cmp-barra > *')].map(e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1;}));assert.ok(barra.length===6&&barra.every(Boolean),t+': en pantalla completa los 6 botones caben en la pantalla '+JSON.stringify(barra));
       await page.screenshot({path:`capturas-visor/visor-${nw}x${nh}-${w}.png`});
       await ctx.close();
     }
