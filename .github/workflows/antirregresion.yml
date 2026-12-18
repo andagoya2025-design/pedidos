@@ -62,6 +62,8 @@ jobs:
         run: node tests/navegador-mejoras-3181.cjs
       - name: Premium 3.1.82 (detalle, menú agrupado, visor, ventanas)
         run: node tests/navegador-premium-3182.cjs
+      - name: Visor 3.1.83 (foto vertical y horizontal sin deformar)
+        run: node tests/navegador-visor-3183.cjs
 
       - name: Seguridad y acceso por rol en móvil y escritorio
         run: node tests/navegador-seguridad.cjs

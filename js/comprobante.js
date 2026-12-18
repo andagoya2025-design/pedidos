@@ -251,11 +251,25 @@
             var im = caja.querySelector('[data-marco] img');
             if (im) {
               var zoom = 1, giro = 0, zn = caja.querySelector('[data-zn]'), full = caja.querySelector('[data-full]'), marco = caja.querySelector('[data-marco]'), ft = caja.querySelector('[data-fulltxt]');
-              var aplicar = function () { im.style.width = (zoom * 100) + '%'; im.style.maxWidth = zoom > 1 ? 'none' : '100%'; im.style.transform = giro ? 'rotate(' + giro + 'deg)' : ''; zn.textContent = Math.round(zoom * 100) + '%'; };
+              /* 3.1.83: a 100 % la foto se AJUSTA entera al marco con su proporción original (object-fit: contain, por CSS); solo con zoom > 100 % toma ancho propio y se desplaza. Antes forzaba width:100% y la deformaba. */
+              var aplicar = function () {
+                var ajuste = zoom <= 1, tr = '';
+                marco.classList.toggle('cmp-ajuste', ajuste);
+                if (ajuste) {
+                  im.style.width = ''; im.style.maxWidth = '';
+                  if (giro) {
+                    var q = 1;
+                    if (giro % 180 && im.naturalWidth && marco.clientWidth) { var W = marco.clientWidth, H = marco.clientHeight, rr = im.naturalWidth / im.naturalHeight, cw = Math.min(W, H * rr), ch = cw / rr; q = Math.min(W / ch, H / cw); }
+                    tr = 'rotate(' + giro + 'deg)' + (q !== 1 ? ' scale(' + q + ')' : '');
+                  }
+                } else { im.style.width = (zoom * 100) + '%'; im.style.maxWidth = 'none'; if (giro) tr = 'rotate(' + giro + 'deg)'; }
+                im.style.transform = tr; zn.textContent = Math.round(zoom * 100) + '%';
+              };
+              im.addEventListener('load', function () { aplicar(); });
               Array.prototype.forEach.call(caja.querySelectorAll('[data-z]'), function (b) { b.onclick = function () { zoom = Math.max(1, Math.min(4, Math.round((zoom + (b.getAttribute('data-z') === '+' ? 0.5 : -0.5)) * 10) / 10)); aplicar(); }; });
               zn.onclick = function () { zoom = 1; giro = 0; aplicar(); marco.scrollLeft = 0; marco.scrollTop = 0; };
               caja.querySelector('[data-rot]').onclick = function () { giro = (giro + 90) % 360; aplicar(); };
-              full.onclick = function () { var on = !caja.classList.contains('cmp-full'); caja.classList.toggle('cmp-full', on); if (ft) ft.textContent = on ? 'Salir' : 'Pantalla'; full.setAttribute('aria-label', on ? 'Salir de pantalla completa' : 'Pantalla completa'); };
+              full.onclick = function () { var on = !caja.classList.contains('cmp-full'); caja.classList.toggle('cmp-full', on); if (ft) ft.textContent = on ? 'Salir' : 'Pantalla'; full.setAttribute('aria-label', on ? 'Salir de pantalla completa' : 'Pantalla completa'); setTimeout(aplicar, 0); };
               /* arrastrar para mover la foto cuando está acercada (con el dedo el navegador ya la mueve y permite pellizcar) */
               var arr = null;
               marco.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' || zoom <= 1) return; arr = { x: e.clientX, y: e.clientY, l: marco.scrollLeft, t: marco.scrollTop }; marco.classList.add('arrastrando'); try { marco.setPointerCapture(e.pointerId); } catch (x) {} });
