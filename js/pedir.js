@@ -1188,6 +1188,7 @@
         avisoPedidoRecibido(r.pedido.numero);
         var detalle = datos.items.map(function (x) { var pl = plato(x.plato_id); return { plato: pl, cantidad: x.cantidad, extras: x.extras }; });
         r.pedido.ubic_por_wa = !!(ubic && ubic.fuente === 'whatsapp'); // 3.1.1: solo entonces se pide la ubicación por WhatsApp
+        r.pedido._rango = rangoPreparacion(); // 3.1.80: el tiempo se calcula ANTES de vaciar la zona elegida
         carrito = {}; codigoEnvio = ''; envioPendiente = null; ubic = null; limpiarCheckout();
         try { global.sessionStorage.removeItem('mipedido_envio_pendiente'); } catch (e) { /* sin almacenamiento */ }
         UI.vibrar([30, 40, 30]);
@@ -1312,17 +1313,21 @@
       '<h2 style="margin:4px 0">¡Pedido enviado al restaurante!</h2><p class="subtitulo" style="margin-bottom:6px">Tu número es</p>' +
       '<div class="numero-pedido">' + UI.esc(p.numero) + '</div>' +
       '<p style="margin:8px 0 0">Total: <b>' + UI.dinero(p.total) + '</b>' + (p.descuento ? ' · Descuento ' + UI.dinero(p.descuento) : '') + (p.premio ? ' · 🎁 Premio ' + UI.dinero(p.premio) : '') + '</p>' +
-      (p.hora_llegada ? '<p class="subtitulo">Ventana solicitada: ' + UI.esc(UI.ventanaHora(p.hora_llegada, p.hora_ventana_fin, Number(cfg().ventana_minutos) || 30)) + ' aprox. Por confirmar.</p>' : '<p class="subtitulo">Tiempo orientativo: ' + UI.esc(rangoPreparacion()) + '</p>') +
+      (p.hora_llegada ? '<p class="subtitulo">Ventana solicitada: ' + UI.esc(UI.ventanaHora(p.hora_llegada, p.hora_ventana_fin, Number(cfg().ventana_minutos) || 30)) + ' aprox. Por confirmar.</p>' : '<p class="subtitulo">Tiempo orientativo: ' + UI.esc(p._rango || rangoPreparacion()) + '</p>') +
+      (UI.esDigital(p.forma_pago) ? '<div class="paso-flujo"><span>1</span><b>Paga ' + UI.dinero(p.total) + '</b> ' + (p.forma_pago === 'deuna' ? 'con Deuna' : 'a esta cuenta') + ', con la referencia <b>' + UI.esc(p.numero) + '</b></div>' : '') +
       (p.forma_pago === 'deuna' && c.deuna_qr_url ? '<div class="pago-qr"><b>Paga con Deuna</b><img src="' + UI.esc(c.deuna_qr_url) + '" alt="QR de Deuna del local" referrerpolicy="no-referrer"><small>Monto: ' + UI.dinero(p.total) + ' · Referencia: ' + UI.esc(p.numero) + '</small>' +
         '<button class="btn borde chico" type="button" id="btn-guardar-qr">💾 Guardar QR</button><small>¿Pagas desde este mismo teléfono? Guarda el QR y en Deuna elige «Escanear» → «Galería».</small></div>' : '') +
       (p.forma_pago === 'transferencia' ? '<div style="text-align:left;margin-top:12px">' + tarjetasCuentasSolo(p) + '</div>' : '') +
-      (UI.esDigital(p.forma_pago) ? '<div class="politica-linea" style="text-align:left">🔒 <span><b>Tu pedido se prepara cuando confirmemos el pago en nuestra cuenta.</b> Sube la foto de tu comprobante aquí abajo' + (UI.digitos(wa) ? ' o envíalo por WhatsApp' : '') + ' para ubicarlo más rápido. Si pagas desde otro banco puede tardar un poco.</span></div>' : '') +
+      (UI.esDigital(p.forma_pago) ? '<div class="paso-flujo"><span>2</span><b>Sube la foto de tu comprobante</b> de ' + UI.esc(p.numero) + ' · ' + UI.dinero(p.total) + (UI.digitos(wa) ? ' (o envíalo por WhatsApp)' : '') + '</div>' +
+        (global.COMPROBANTE && x ? global.COMPROBANTE.tarjeta({ numero: p.numero, total: p.total, comprobantes: 0 }, x) : '') +
+        '<div class="paso-flujo"><span>3</span><b>Espera</b> tu pedido se prepara cuando confirmemos el pago en nuestra cuenta. Te avisamos apenas lo veamos. Si pagas desde otro banco puede tardar un poco.</div>' : '') +
       '<div class="acciones" style="margin-top:16px">' +
       (UI.digitos(wa) ? '<button class="btn' + (UI.esDigital(p.forma_pago) && global.COMPROBANTE ? ' borde' : '') + '" type="button" id="btn-wa">💬 ' + (UI.esDigital(p.forma_pago) ? (global.COMPROBANTE ? 'O envíalo por WhatsApp' : 'Enviar comprobante') : 'Avisar por WhatsApp') + '</button>' : '') +
       '<button class="btn borde" type="button" id="btn-seguir">🔎 Ver cómo va</button></div>' +
       (UI.tipoEntrega(p) === 'domicilio' && p.ubic_por_wa && UI.digitos(wa) ? '<div class="banda" style="margin-top:12px;text-align:left">💬 <span>Falta tu ubicación. Toca el botón y en el chat elige <b>📎 (o +) → Ubicación → Enviar mi ubicación actual</b>.</span></div><button class="btn bloque" type="button" id="btn-wa-ubic">📍 Enviar mi ubicación por WhatsApp</button>' : '') +
       (UI.tipoEntrega(p) !== 'domicilio' ? '<div class="qr-pedido"><img src="' + UI.esc(qrPedido) + '" alt="" width="150" height="150"><small>Muestra este código al llegar y te lo entregamos más rápido.</small></div>' : '') +
       '<button class="btn secundario bloque" type="button" id="btn-nuevo" style="margin-top:12px">Hacer otro pedido</button></div>';
+    if (global.COMPROBANTE) global.COMPROBANTE.enlazar(cuerpo()); // 3.1.80: la tarjeta de la foto vive en esta pantalla
     var b = $('#btn-wa'); if (b) b.addEventListener('click', function () { UI.abrirWhatsApp(wa, textoWhatsApp(p)); });
     var wu = $('#btn-wa-ubic'); if (wu) wu.addEventListener('click', function () { UI.abrirWhatsApp(wa, 'Hola, soy ' + p.cliente_nombre + '. Te envío mi ubicación para el pedido *' + p.numero + '* 👇'); });
     var gq = $('#btn-guardar-qr'); if (gq) gq.addEventListener('click', function () { UI.trabajando(gq, function () { return guardarQR(c.deuna_qr_url, p.numero); }); });
@@ -1502,14 +1507,16 @@
     var acceso = $('#btn-mi-pedido'); if (acceso) { acceso.hidden = !act.length; acceso.textContent = 'Mi pedido activo (' + act.length + ')'; }
     var abiertosPrevios=UI.$$('[data-pedido-desplegable][open]',cont).map(function(d){return d.getAttribute('data-pedido-desplegable');});
     var habiaDesplegables=UI.$$('[data-pedido-desplegable]',cont).length>0;
+    var conocidos=UI.$$('[data-pedido-desplegable]',cont).map(function(d){return d.getAttribute('data-pedido-desplegable');}); // 3.1.80
     function tarjetaActiva(x,indice){
       var r=res[x.n],sols=solicitudesPorPedido[x.n],abierta=solicitudAbierta(sols);
       var contenido=r&&!r.no_existe&&!r.consulta_error?(abierta?tarjetaPropuesta(abierta,x,r):'')+tarjetaSeguimiento(r,x,sols)+(sols||[]).filter(function(sol){return !abierta||sol.id!==abierta.id;}).slice(-2).map(function(sol){return tarjetaPropuesta(sol,x,r);}).join(''):'<div class="seg-caja"><b>'+UI.esc(x.n)+'</b><p>No se pudo actualizar. Último estado: '+UI.esc(x.e)+'</p><button class="enlace" type="button" data-seg-act>Reintentar</button></div>';
       if(act.length<=1)return contenido;
-      var abrir=habiaDesplegables?abiertosPrevios.indexOf(x.n)>=0:indice===0;
-      return '<details class="seg-pedido-compacto" data-pedido-desplegable="'+UI.esc(x.n)+'" '+(abrir?'open':'')+'><summary><b>'+UI.esc(x.n)+'</b><span>'+UI.esc(UI.dinero(r&&!r.consulta_error&&!r.no_existe?r.total:x.t))+'</span><small>'+UI.esc(abierta?abierta.estado==='Cotizada'?'Propuesta por aceptar':abierta.estado==='Confirmada cliente'?'Cambio aceptado':'Modificación en revisión':r&&!r.consulta_error&&!r.no_existe?r.estado:x.e)+'</small></summary>'+contenido+'</details>';
+      var abrir=habiaDesplegables?(abiertosPrevios.indexOf(x.n)>=0||conocidos.indexOf(x.n)<0):indice===0; // 3.1.80: un pedido nuevo siempre sale abierto
+      var faltaComp=r&&!r.consulta_error&&!r.no_existe&&UI.esDigital(r.forma_pago)&&r.pago_verificado!==true&&Number(r.comprobantes||0)===0&&(r.estado==='Recibido'||r.estado==='Preparando');
+      return '<details class="seg-pedido-compacto" data-pedido-desplegable="'+UI.esc(x.n)+'" '+(abrir?'open':'')+'><summary><b>'+UI.esc(x.n)+'</b><span>'+UI.esc(UI.dinero(r&&!r.consulta_error&&!r.no_existe?r.total:x.t))+'</span><small>'+UI.esc(abierta?abierta.estado==='Cotizada'?'Propuesta por aceptar':abierta.estado==='Confirmada cliente'?'Cambio aceptado':'Modificación en revisión':r&&!r.consulta_error&&!r.no_existe?r.estado:x.e)+'</small>'+(faltaComp?'<em class="seg-falta">⚠️ Falta tu comprobante</em>':'')+'<i class="seg-toca">'+(abrir?'Toca para cerrar':'Toca para abrir')+' ▾</i></summary>'+contenido+'</details>';
     }
-    cont.innerHTML = (act.length ? '<h3>Mis pedidos activos ('+act.length+')</h3>' : '') + act.map(tarjetaActiva).join('') +
+    cont.innerHTML = (act.length ? '<h3>Mis pedidos activos ('+act.length+')</h3>' : '') + (act.length>1?'<p class="seg-guia">Tienes '+act.length+' pedidos. Toca cada uno para ver su estado o subir su comprobante.</p>':'') + act.map(tarjetaActiva).join('') +
       (hist.length ? '<details class="seg-caja mis-pedidos"' + '' + '><summary><b>🧾 Mis pedidos anteriores</b> <small>(' + hist.length + ')</small></summary>' +
         '<div class="lista">' + hist.map(function (x) {
           var fecha = new Date(x.f || Date.now());
@@ -1559,6 +1566,8 @@
     });
     UI.$$('[data-seg-act]', cont).forEach(function (b) { b.addEventListener('click', function (e) { UI.trabajando(e.currentTarget, function () { return pintarSeguimiento(true); }); }); });
     UI.$$('[data-calificar]', cont).forEach(function (b) { b.addEventListener('click', function () { var x = lista.filter(function (y) { return y.n === b.getAttribute('data-calificar'); })[0]; if (x) calificar({ numero: x.n, telefono: x.tel || (checkoutMem['cliente'] || {}).telefono || '', s: x.s }); }); });
+    /* 3.1.80: si la pantalla «¡Pedido enviado!» ya muestra la tarjeta de este pedido, no se repite aquí arriba */
+    if (paso === 4 && exitoVigente && !exitoVigente.reemplazado) { var dup = cont.querySelector('.cmp-card[data-cmp="' + String(exitoVigente.numero).replace(/"/g, '') + '"]'); if (dup) dup.remove(); }
     if (global.COMPROBANTE) global.COMPROBANTE.enlazar(cont); /* 3.1.79: tarjeta «Sube tu comprobante» */
     UI.$$('[data-comprobante]', cont).forEach(function (b) { b.addEventListener('click', function () { var p = res[b.getAttribute('data-comprobante')]; if (p) UI.abrirWhatsApp(cfg().whatsapp, 'Hola, envío el comprobante del pedido *' + p.numero + '* por ' + UI.dinero(p.total) + (p.cuenta_pago ? ' (a ' + p.cuenta_pago + ')' : '') + '. 👇'); }); });
     UI.$$('[data-guardar-qr-seg]',cont).forEach(function(b){b.addEventListener('click',function(){var n=b.getAttribute('data-guardar-qr-seg'),p=res[n];if(p&&p.estado!=='Anulado'&&!p.pago_verificado&&Array.isArray(solicitudesPorPedido[n])&&!solicitudAbierta(solicitudesPorPedido[n]))UI.trabajando(b,function(){return guardarQR(cfg().deuna_qr_url,n);});});});
