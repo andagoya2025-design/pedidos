@@ -99,7 +99,7 @@
       '.cmp-visor img{display:block;max-width:100%;max-height:70vh;margin:0 auto;border-radius:12px}.cmp-visor small{display:block;margin-top:8px;color:#57534e;font-size:13px}.cmp-visor .cmp-nav{display:flex;gap:8px;justify-content:center;margin-top:10px}',
       '.cmp-barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:0 0 10px}.cmp-barra button,.cmp-barra a{min-height:44px;min-width:44px;padding:0 14px;border-radius:12px;border:1px solid #d6d3d1;background:#fff;color:#1c1917;font:700 15px/1 inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.cmp-zn{min-width:52px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}',
       '.cmp-marco{overflow:auto;max-height:60vh;border-radius:12px;background:#f5f5f4;text-align:center;touch-action:pan-x pan-y pinch-zoom}.cmp-marco img{display:inline-block;max-height:none;cursor:zoom-in;transition:transform .15s}',
-      '[data-cmp-visor].cmp-full{position:fixed;inset:0;z-index:100000;background:#111;padding:12px;overflow:auto}.cmp-full .cmp-marco{max-height:calc(100vh - 150px);background:#111}.cmp-full small{color:#e7e5e4}',
+      '[data-cmp-visor].cmp-full{position:fixed;inset:0;z-index:100000;background:#111;padding:12px;overflow:hidden}.cmp-full .cmp-marco{background:#111}.cmp-full small{color:#e7e5e4}',
       'body.exito-activo #seguimiento,body.exito-activo #btn-mi-pedido{display:none !important}',
       '.paso-flujo{display:flex;gap:10px;align-items:flex-start;text-align:left;margin:14px 0 8px;font-size:15px;line-height:1.35}',
       '.paso-flujo>span{flex:none;width:26px;height:26px;border-radius:50%;background:#C2410C;color:#fff;font-weight:800;display:grid;place-items:center;font-size:14px}',
@@ -226,8 +226,9 @@
   /* ---------- Panel: ver el comprobante (cada apertura queda en la bitácora del servidor) ---------- */
   function ver(pedido, n) {
     estilos();
+    var sub = (pedido.numero || '') + (Number(pedido.total) > 0 ? (pedido.numero ? ' · ' : '') + UI.dinero(pedido.total) : '');
     return UI.ventana({
-      icono: '🧾', titulo: 'Comprobante' + (pedido.numero ? ' · ' + pedido.numero : ''),
+      ico: 'recibo', clase: 'ventana-visor', titulo: 'Comprobante', texto: sub,
       html: '<div class="cmp-visor" data-cmp-visor><span class="ayuda">Cargando el comprobante…</span></div>',
       alAbrir: function (v) {
         var caja = v.querySelector('[data-cmp-visor]');
@@ -235,24 +236,38 @@
           caja.innerHTML = '<span class="ayuda">Cargando el comprobante…</span>';
           DATOS.pedir('comprobanteVer', { id: pedido.id, n: i }).then(function (r) {
             var pdf = /^data:application\/pdf/.test(r.imagen);
-            /* 3.1.81: visor con herramientas (acercar, alejar, girar, pantalla completa, descargar) para leer monto, fecha y número */
-            var barra = '<div class="cmp-barra" role="toolbar" aria-label="Herramientas de la foto"><button type="button" data-z="-" aria-label="Alejar">−</button><span class="cmp-zn" data-zn aria-live="polite">100%</span><button type="button" data-z="+" aria-label="Acercar">+</button><button type="button" data-rot aria-label="Girar la foto">Girar</button><button type="button" data-full aria-label="Pantalla completa">Pantalla completa</button><a href="' + r.imagen + '" download="comprobante-' + esc(r.numero) + '.jpg">Descargar</a></div>';
-            caja.innerHTML = (pdf ? '<a class="btn" target="_blank" rel="noopener" href="' + r.imagen + '">📄 Abrir el PDF</a>' : barra + '<div class="cmp-marco" data-marco><img src="' + r.imagen + '" alt="Comprobante del pedido ' + esc(r.numero) + '"></div>') +
-              '<small>' + (r.total > 1 ? 'Foto ' + (r.n + 1) + ' de ' + r.total + ' · ' : '') + (r.subido ? 'Subido el ' + esc(UI.fechaHora(r.subido)) : '') + (r.subio ? ' por ' + esc(r.subio) : '') + (r.ref ? '<br>Referencia: <b>' + esc(r.ref) + '</b>' : '') + '</small>' +
+            /* 3.1.82: una sola barra ordenada (iconos + texto, mismo alto), una sola zona con scroll (la foto se ajusta y se arrastra),
+               pie siempre visible. El archivo nunca sale de la sesión: solo se descarga si el dueño toca «Descargar». */
+            var barra = '<div class="cmp-barra" role="toolbar" aria-label="Herramientas de la foto">' +
+              '<button type="button" data-z="-" aria-label="Alejar">' + UI.ico('menos') + '</button>' +
+              '<button type="button" class="cmp-zn" data-zn aria-live="polite" aria-label="Volver al tamaño de la ventana" title="Ajustar">100%</button>' +
+              '<button type="button" data-z="+" aria-label="Acercar">' + UI.ico('mas') + '</button>' +
+              '<button type="button" data-rot aria-label="Girar la foto">' + UI.ico('girar') + '<span>Girar</span></button>' +
+              '<button type="button" data-full aria-label="Pantalla completa">' + UI.ico('pantalla') + '<span data-fulltxt>Pantalla</span></button>' +
+              '<a class="cmp-desc" href="' + r.imagen + '" download="comprobante-' + esc(r.numero) + '.jpg" aria-label="Descargar el comprobante">' + UI.ico('descargar') + '<span>Descargar</span></a></div>';
+            caja.innerHTML = (pdf ? '<a class="btn" target="_blank" rel="noopener" href="' + r.imagen + '">Abrir el PDF</a>' : barra + '<div class="cmp-marco" data-marco><img src="' + r.imagen + '" alt="Comprobante del pedido ' + esc(r.numero) + '" draggable="false"></div>') +
+              '<div class="cmp-pie">' + (r.total > 1 ? 'Foto ' + (r.n + 1) + ' de ' + r.total + ' · ' : '') + (r.subido ? 'Subido el ' + esc(UI.fechaHora(r.subido)) : '') + (r.subio ? ' por ' + esc(r.subio) : '') + (r.ref ? '<br>Referencia: <b>' + esc(r.ref) + '</b>' : '') + '</div>' +
               (r.total > 1 ? '<div class="cmp-nav">' + (r.n > 0 ? '<button class="btn borde chico" type="button" data-cmp-ant>◀ Anterior</button>' : '') + (r.n < r.total - 1 ? '<button class="btn borde chico" type="button" data-cmp-sig>Siguiente ▶</button>' : '') + '</div>' : '');
             var im = caja.querySelector('[data-marco] img');
             if (im) {
-              var zoom = 1, giro = 0, zn = caja.querySelector('[data-zn]'), full = caja.querySelector('[data-full]');
+              var zoom = 1, giro = 0, zn = caja.querySelector('[data-zn]'), full = caja.querySelector('[data-full]'), marco = caja.querySelector('[data-marco]'), ft = caja.querySelector('[data-fulltxt]');
               var aplicar = function () { im.style.width = (zoom * 100) + '%'; im.style.maxWidth = zoom > 1 ? 'none' : '100%'; im.style.transform = giro ? 'rotate(' + giro + 'deg)' : ''; zn.textContent = Math.round(zoom * 100) + '%'; };
               Array.prototype.forEach.call(caja.querySelectorAll('[data-z]'), function (b) { b.onclick = function () { zoom = Math.max(1, Math.min(4, Math.round((zoom + (b.getAttribute('data-z') === '+' ? 0.5 : -0.5)) * 10) / 10)); aplicar(); }; });
+              zn.onclick = function () { zoom = 1; giro = 0; aplicar(); marco.scrollLeft = 0; marco.scrollTop = 0; };
               caja.querySelector('[data-rot]').onclick = function () { giro = (giro + 90) % 360; aplicar(); };
-              full.onclick = function () { var on = !caja.classList.contains('cmp-full'); caja.classList.toggle('cmp-full', on); full.textContent = on ? 'Salir de pantalla completa' : 'Pantalla completa'; };
-              im.onclick = function () { full.click(); };
+              full.onclick = function () { var on = !caja.classList.contains('cmp-full'); caja.classList.toggle('cmp-full', on); if (ft) ft.textContent = on ? 'Salir' : 'Pantalla'; full.setAttribute('aria-label', on ? 'Salir de pantalla completa' : 'Pantalla completa'); };
+              /* arrastrar para mover la foto cuando está acercada (con el dedo el navegador ya la mueve y permite pellizcar) */
+              var arr = null;
+              marco.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' || zoom <= 1) return; arr = { x: e.clientX, y: e.clientY, l: marco.scrollLeft, t: marco.scrollTop }; marco.classList.add('arrastrando'); try { marco.setPointerCapture(e.pointerId); } catch (x) {} });
+              marco.addEventListener('pointermove', function (e) { if (!arr) return; marco.scrollLeft = arr.l - (e.clientX - arr.x); marco.scrollTop = arr.t - (e.clientY - arr.y); });
+              var soltar = function () { arr = null; marco.classList.remove('arrastrando'); };
+              marco.addEventListener('pointerup', soltar); marco.addEventListener('pointercancel', soltar);
+              im.onclick = function () { if (zoom === 1) full.click(); };
               aplicar();
             }
             var a = caja.querySelector('[data-cmp-ant]'), s = caja.querySelector('[data-cmp-sig]');
             if (a) a.onclick = function () { cargar(r.n - 1); }; if (s) s.onclick = function () { cargar(r.n + 1); };
-          }).catch(function (e) { caja.innerHTML = '<span class="ayuda">⚠️ ' + esc(e.message) + '</span>'; });
+          }).catch(function (e) { caja.innerHTML = '<span class="ayuda">' + UI.ico('alerta', 16) + ' ' + esc(e.message) + '</span>'; });
         }
         cargar(n === undefined ? undefined : n);
       },

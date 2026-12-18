@@ -60,6 +60,8 @@ jobs:
 
       - name: Mejoras 3.1.81 (sugeridos, plegado, visor, panel)
         run: node tests/navegador-mejoras-3181.cjs
+      - name: Premium 3.1.82 (detalle, menú agrupado, visor, ventanas)
+        run: node tests/navegador-premium-3182.cjs
 
       - name: Seguridad y acceso por rol en móvil y escritorio
         run: node tests/navegador-seguridad.cjs

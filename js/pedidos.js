@@ -362,9 +362,9 @@
     var filtro = FILTROS.indexOf(est.filtro) >= 0 ? est.filtro : 'Todos';
     var visibles = filtro === 'Todos' ? [].concat(cols['Recibido'], cols['Preparando'], cols['En camino'], cols['Entregado']) : cols[filtro];
     var total = COLUMNAS.reduce(function (n, c) { return n + cols[c].length; }, 0);
-    var html = (pendientes ? '<div class="banda error">🔴 <span>' + pendientes + ' pedido(s) en Recibido sin atender.</span></div>' : '') +
-      (tarde ? '<div class="banda error">⏰ <span>' + tarde + ' pedido(s) atrasado(s) (más de ' + est.datos.minutos_atraso + ' min).</span></div>' : '') +
-      (porVerificar ? '<div class="banda aviso mp-porverificar">🏦 <span><b>' + porVerificar + ' pago(s) por verificar</b> · no prepares nada hasta ver el dinero en tu cuenta.</span></div>' : '') +
+    var html = (pendientes ? '<div class="banda error"><span class="ico-banda">' + UI.ico('alerta') + '</span> <span>' + pendientes + ' pedido(s) en Recibido sin atender.</span></div>' : '') +
+      (tarde ? '<div class="banda error"><span class="ico-banda">' + UI.ico('reloj') + '</span> <span>' + tarde + ' pedido(s) atrasado(s) (más de ' + est.datos.minutos_atraso + ' min).</span></div>' : '') +
+      (porVerificar ? '<div class="banda aviso mp-porverificar"><span class="ico-banda">' + UI.ico('alerta') + '</span> <span><b>' + porVerificar + ' pago(s) por verificar</b> · no prepares nada hasta ver el dinero en tu cuenta.</span></div>' : '') +
       '<div class="mp-tabs" role="tablist" aria-label="Filtrar por estado">' + FILTROS.map(function (c) {
         var n = c === 'Todos' ? total : cols[c].length;
         return '<button type="button" role="tab" class="mp-tab" data-filtro="' + UI.esc(c) + '" aria-selected="' + (c === filtro) + '">' + UI.esc(c) + ' <span class="mp-n">' + n + '</span></button>';
@@ -402,7 +402,7 @@
       est.miniPidiendo[clave] = true;
       DATOS.pedir('comprobanteVer', { id: id }).then(function (r) {
         var pdf = /^data:application\/pdf/.test(r.imagen);
-        est.mini[clave] = pdf ? '<span class="mp-pdf">📄 PDF</span><small>Toca para abrir</small>' : '<img src="' + r.imagen + '" alt="Comprobante de ' + UI.esc(r.numero) + '"><small>Toca para ampliar</small>';
+        est.mini[clave] = pdf ? '<span class="mp-pdf">PDF</span><span class="mp-ampliar">' + UI.ico('ampliar', 16) + ' Abrir</span>' : '<img src="' + r.imagen + '" alt="Comprobante de ' + UI.esc(r.numero) + '"><span class="mp-ampliar">' + UI.ico('ampliar', 16) + ' Ampliar</span>';
         var dest = UI.$('[data-mini="' + id + '"]', cuerpo()); if (dest) dest.innerHTML = est.mini[clave];
       }).catch(function () { var dest = UI.$('[data-mini="' + id + '"]', cuerpo()); if (dest) dest.innerHTML = '<small>No se pudo cargar. Toca «Ver comprobante».</small>'; })
         .then(function () { delete est.miniPidiendo[clave]; });
@@ -428,7 +428,7 @@
     var sinPago = UI.esDigital(p.forma_pago) && !p.pago_verificado && (p.estado === 'Preparando' || p.estado === 'Recibido');
     if (sinPago && (verificarActivo() || preparaTrasVerificar())) {
       // 3.1.5: con «no preparar hasta verificar», en Recibido solo se puede verificar
-      principal = (p.estado === 'Recibido' && !preparaTrasVerificar() ? principal : '') + '<button class="btn chico" type="button" data-accion="verificar" data-id="' + UI.esc(p.id) + '">🏦 Verificar pago</button>';
+      principal = (p.estado === 'Recibido' && !preparaTrasVerificar() ? principal : '') + '<button class="btn chico" type="button" data-accion="verificar" data-id="' + UI.esc(p.id) + '">' + UI.ico('check') + ' Verificar pago</button>';
     }
     var espera = sinPago ? UI.minutosDesde(p.creado, ahoraServidor()) : 0, limitePago = Number(APP.publico && APP.publico.minutos_alerta_pago) || 30;
     if (p.estado === 'En camino') principal = '<button class="btn chico" type="button" data-accion="entregar" data-id="' + UI.esc(p.id) + '">📦 Marcar entregado</button>';
@@ -456,11 +456,11 @@
     if (p.estado !== 'Anulado') {
       /* 3.1.81: «Verificar pago» ya está en la fila (no se repite); con comprobante recibido no se ofrece pedirlo ni subirlo otra vez (queda en «Más»). */
       var tieneComp = Number(p.comprobantes) > 0;
-      if (digital && tieneComp) accionesDet += '<button class="btn chico" type="button" data-accion="ver_comprobante" data-id="' + UI.esc(p.id) + '">Ver comprobante</button>';
-      if (digital && !tieneComp && !p.pago_verificado && !cerradoP) accionesDet += '<button class="btn borde chico" type="button" data-accion="pedir_comprobante" data-id="' + UI.esc(p.id) + '">Pedir comprobante</button>';
-      if (digital && !tieneComp) accionesDet += '<button class="btn borde chico" type="button" data-accion="subir_comprobante" data-id="' + UI.esc(p.id) + '">Subir comprobante</button>';
-      if (UI.digitos(p.telefono)) accionesDet += '<button class="btn borde chico" type="button" data-accion="avisar" data-id="' + UI.esc(p.id) + '">Avisar por WhatsApp</button>';
-      accionesDet += '<button class="btn secundario chico" type="button" data-accion="mas" data-id="' + UI.esc(p.id) + '">Más opciones</button>';
+      if (digital && tieneComp) accionesDet += '<button class="btn chico" type="button" data-accion="ver_comprobante" data-id="' + UI.esc(p.id) + '">' + UI.ico('recibo') + ' Ver comprobante</button>';
+      if (digital && !tieneComp && !p.pago_verificado && !cerradoP) accionesDet += '<button class="btn borde chico" type="button" data-accion="pedir_comprobante" data-id="' + UI.esc(p.id) + '">' + UI.ico('chat') + ' Pedir comprobante</button>';
+      if (digital && !tieneComp) accionesDet += '<button class="btn borde chico" type="button" data-accion="subir_comprobante" data-id="' + UI.esc(p.id) + '">' + UI.ico('camara') + ' Subir comprobante</button>';
+      if (UI.digitos(p.telefono)) accionesDet += '<button class="btn borde chico" type="button" data-accion="avisar" data-id="' + UI.esc(p.id) + '">' + UI.ico('chat') + ' Avisar por WhatsApp</button>';
+      accionesDet += '<button class="btn borde chico" type="button" data-accion="mas" data-id="' + UI.esc(p.id) + '" aria-haspopup="dialog">' + UI.ico('puntos') + ' Más opciones</button>';
     }
     var detalle = abierto ? '<div class="mp-detalle">' +
       '<div class="mp-col"><div class="mp-tit">LO QUE PIDIÓ</div>' +
@@ -482,12 +482,12 @@
     return '<article class="pedido fila-pedido est-f-' + UI.esc((UI.ESTADOS[p.estado] || {}).clase || '') + (tarde ? ' atrasado' : '') + (abierto ? ' abierta' : '') + '" data-fila="' + UI.esc(p.id) + '">' +
       '<div class="mp-resumen" role="button" tabindex="0" aria-expanded="' + abierto + '" aria-label="' + UI.esc(p.numero + ' · ' + p.cliente_nombre) + ': ' + (abierto ? 'cerrar' : 'ver') + ' detalle">' +
       '<div class="mp-c mp-estado">' + UI.chipEstado(p.estado) + '</div>' +
-      '<div class="mp-c mp-ped"><b class="pedido-num">' + UI.esc(p.numero) + '</b><span class="reloj' + (tarde ? ' tarde' : '') + '">' + UI.esc(UI.hora(p.creado)) + (cerradoP ? '' : ' · ' + min + ' min') + ' · ' + tipoTxt + '</span></div>' +
+      '<div class="mp-c mp-ped"><b class="pedido-num">' + UI.esc(p.numero) + '</b><span class="reloj' + (tarde ? ' tarde' : '') + '">' + UI.esc(UI.hora(p.creado)) + (cerradoP ? '' : ' · ' + min + ' min') + '</span><span class="mp-tipo">' + tipoTxt + '</span></div>' +
       '<div class="mp-c mp-cli"><b>' + UI.esc(p.cliente_nombre) + '</b><span>' + UI.esc(p.telefono) + '</span></div>' +
       '<div class="mp-c mp-pago">' + sellos.join('') + '</div>' +
       '<div class="mp-c mp-total pedido-total">' + UI.dinero(p.total) + '</div>' +
       '<div class="mp-c mp-principal">' + (p.estado === 'Anulado' ? '' : principal) + '</div>' +
-      '<div class="mp-c mp-flecha" aria-hidden="true"><span>' + (abierto ? 'Ocultar' : 'Ver detalle') + '</span> <i>' + (abierto ? '▴' : '▾') + '</i></div></div>' +
+      '<div class="mp-c mp-flecha" aria-hidden="true"><span class="mp-flecha-btn"><span>' + (abierto ? 'Ocultar' : 'Ver detalle') + '</span> ' + UI.ico(abierto ? 'arriba' : 'abajo', 16) + '</span></div></div>' +
       detalle + '</article>';
     /* <<< 3.1.79 */
   }
@@ -790,29 +790,33 @@
 
   async function mas(boton, p) {
     var dom = UI.tipoEntrega(p) === 'domicilio';
-    var opciones = [['avisar', '💬 Avisar al cliente por WhatsApp'], ['llamar', '📞 Llamar al cliente']];
+    /* 3.1.82: menú agrupado (Cliente · Comprobante · Entrega · Pedido · Con cuidado), un solo estilo de iconos, lo delicado al final y en rojo.
+       Cada opción conserva su misma clave: no cambia ninguna acción. [clave, texto, icono, grupo] */
+    var opciones = [['avisar', 'Avisar al cliente por WhatsApp', 'chat', 'Cliente'], ['llamar', 'Llamar al cliente', 'telefono', 'Cliente']];
     var cerrado = p.estado === 'Entregado'; // 3.1.1: entregado = solo consultar
-    if (p.tiene_foto) opciones.unshift(['foto', '📷 Ver foto de entrega']); // 3.1.3
+    if (p.tiene_foto) opciones.push(['foto', 'Ver foto de entrega', 'camara', 'Entrega']); // 3.1.3
     /* >>> 3.1.79 */
     if (UI.esDigital(p.forma_pago)) {
-      if (Number(p.comprobantes) > 0) opciones.unshift(['ver_comprobante', '🧾 Ver comprobante']);
-      if (Number(p.comprobantes) > 0 && APP.sesion.rol === 'dueno') opciones.push(['borrar_comprobante', '🗑️ Borrar comprobante (a pedido del cliente)']);
-      if (!p.pago_verificado && !cerrado) opciones.push(['pedir_comprobante', '🙏 Pedir comprobante por WhatsApp']);
-      if (!cerrado) opciones.push(['subir_comprobante', '📷 Subir comprobante']);
+      if (Number(p.comprobantes) > 0) opciones.push(['ver_comprobante', 'Ver comprobante', 'recibo', 'Comprobante']);
+      if (Number(p.comprobantes) > 0 && APP.sesion.rol === 'dueno') opciones.push(['borrar_comprobante', 'Borrar comprobante (a pedido del cliente)', 'papelera', 'Con cuidado']);
+      if (!p.pago_verificado && !cerrado) opciones.push(['pedir_comprobante', 'Pedir comprobante por WhatsApp', 'chat', 'Comprobante']);
+      if (!cerrado) opciones.push(['subir_comprobante', 'Subir comprobante', 'camara', 'Comprobante']);
     }
     /* <<< 3.1.79 */
-    if (p.clave_seguimiento && p.estado !== 'Anulado') opciones.push(['copiar', '🔗 Copiar enlace de seguimiento']);
-    if (dom && !cerrado) opciones.push(['mapa', '🗺️ Ver en el mapa · ' + UI.fuenteUbicacion(p).replace(/^\S+\s/, '')], ['pedir_ubic', '📍 Pedir ubicación por WhatsApp'], ['ubicacion', '📋 Pegar ubicación que mandó']);
-    if (dom && (p.estado === 'Recibido' || p.estado === 'Preparando' || p.estado === 'En camino')) opciones.push(['asignar', '🛵 ' + (p.motorizado_id ? 'Cambiar' : 'Asignar') + ' motorizado']);
-    if (p.estado === 'En camino') opciones.push(['regresar', '↩️ Regresó al local']);
-    opciones.push(['imprimir', '🖨️ Imprimir comanda']);
-    if (p.motorizado && !cerrado) opciones.push(['wa_moto', '💬 WhatsApp al motorizado']);
-    if (UI.esDigital(p.forma_pago) && !cerrado) opciones.push(['verificar', p.pago_verificado ? '↩️ Marcar pago sin verificar' : '🏦 Marcar pago verificado']);
-    if (UI.esDigital(p.forma_pago) && !p.pago_verificado && p.estado === 'Recibido') opciones.push(['anular_pago', '⛔ Anular: el pago no se acreditó']); // 3.1.5
-    if (p.estado !== 'Entregado' || APP.sesion.rol === 'dueno') opciones.push(['anular', '⛔ Anular pedido']);
+    if (p.clave_seguimiento && p.estado !== 'Anulado') opciones.push(['copiar', 'Copiar enlace de seguimiento', 'enlace', 'Pedido']);
+    if (dom && !cerrado) opciones.push(['mapa', 'Ver en el mapa · ' + UI.fuenteUbicacion(p).replace(/^\S+\s/, ''), 'pin', 'Entrega'], ['pedir_ubic', 'Pedir ubicación por WhatsApp', 'pin', 'Entrega'], ['ubicacion', 'Pegar ubicación que mandó', 'pegar', 'Entrega']);
+    if (dom && (p.estado === 'Recibido' || p.estado === 'Preparando' || p.estado === 'En camino')) opciones.push(['asignar', (p.motorizado_id ? 'Cambiar' : 'Asignar') + ' motorizado', 'moto', 'Entrega']);
+    if (p.estado === 'En camino') opciones.push(['regresar', 'Regresó al local', 'volver', 'Entrega']);
+    opciones.push(['imprimir', 'Imprimir comanda', 'imprimir', 'Pedido']);
+    if (p.motorizado && !cerrado) opciones.push(['wa_moto', 'WhatsApp al motorizado', 'chat', 'Entrega']);
+    if (UI.esDigital(p.forma_pago) && !cerrado) opciones.push(['verificar', p.pago_verificado ? 'Marcar pago sin verificar' : 'Marcar pago verificado', p.pago_verificado ? 'volver' : 'check', 'Pedido']);
+    if (UI.esDigital(p.forma_pago) && !p.pago_verificado && p.estado === 'Recibido') opciones.push(['anular_pago', 'Anular: el pago no se acreditó', 'anular', 'Con cuidado']); // 3.1.5
+    if (p.estado !== 'Entregado' || APP.sesion.rol === 'dueno') opciones.push(['anular', 'Anular pedido', 'anular', 'Con cuidado']);
+    var ORDEN_GRUPOS = ['Cliente', 'Comprobante', 'Entrega', 'Pedido', 'Con cuidado'];
+    opciones = opciones.map(function (o, k) { return { o: o, k: k }; }).sort(function (a, b) { return (ORDEN_GRUPOS.indexOf(a.o[3]) - ORDEN_GRUPOS.indexOf(b.o[3])) || (a.k - b.k); }).map(function (x) { return x.o; });
     var op = await UI.ventana({
-      icono: '🧾', titulo: p.numero + ' · ' + p.cliente_nombre, texto: 'Creado ' + UI.hora(p.creado) + (p.preparando ? ' · preparando ' + UI.hora(p.preparando) : '') + (p.en_camino ? ' · salió ' + UI.hora(p.en_camino) : '') + (p.entregado ? ' · entregado ' + UI.hora(p.entregado) : ''),
-      botones: opciones.map(function (o) { return { texto: o[1], valor: o[0], clase: 'borde opcion-lista' + (o[0] === 'anular' ? ' texto-peligro' : '') }; }).concat([{ texto: 'Cerrar', valor: null, clase: 'secundario' }])
+      ico: 'recibo', clase: 'ventana-menu-pedido', titulo: p.numero + ' · ' + p.cliente_nombre, texto: 'Creado ' + UI.hora(p.creado) + (p.preparando ? ' · preparando ' + UI.hora(p.preparando) : '') + (p.en_camino ? ' · salió ' + UI.hora(p.en_camino) : '') + (p.entregado ? ' · entregado ' + UI.hora(p.entregado) : ''),
+      botones: opciones.map(function (o) { return { texto: o[1], valor: o[0], ico: o[2], grupo: o[3], clase: 'borde opcion-lista' + (o[3] === 'Con cuidado' ? ' texto-peligro' : '') }; }).concat([{ texto: 'Cerrar', valor: null, clase: 'secundario' }])
     });
     if (!op) return;
     if (op === 'imprimir') return imprimirComanda(p);
