@@ -113,7 +113,7 @@ async function recorrer(w,h,url){
  /* ---------- 4) visor del comprobante con herramientas ---------- */
  await page.evaluate(()=>{window.COMPROBANTE.ver({id:'x',numero:'PED-0001'},0);});
  await page.locator('.cmp-barra').waitFor();
- const ancho0=await page.locator('.cmp-marco img').evaluate(e=>e.getBoundingClientRect().width);
+ const ancho0=await page.locator('.cmp-marco img').evaluate(e=>{const b=e.getBoundingClientRect(),r=e.naturalWidth/e.naturalHeight;return Math.min(b.width,b.height*r);}); /* 3.1.84: a 100 % el img es el marco y la foto se ajusta dentro (contain) */
  await page.locator('[data-z="+"]').click();await page.locator('[data-z="+"]').click();
  assert.equal((await page.locator('[data-zn]').innerText()).trim(),'120%','dos acercamientos = 120 % (3.1.84: pasos de 10 %)');
  const ancho1=await page.locator('.cmp-marco img').evaluate(e=>e.getBoundingClientRect().width);
