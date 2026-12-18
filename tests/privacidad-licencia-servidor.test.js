@@ -20,10 +20,11 @@ const reiniciar = () => { disparadores = []; fallaScriptApp = false; consultasDi
 const hoy = new Date(), ymd = d => d.toISOString().slice(0, 10);
 const haceDias = n => ymd(new Date(hoy.getTime() - n * 86400000)), enDias = n => ymd(new Date(hoy.getTime() + n * 86400000));
 
-test('3.1.47: versión, TXT idéntico y la protección revierte a 3.1.46 byte a byte', () => {
+test('3.1.48: versión, TXT idéntico; el comprobante revierte a 3.1.47 y privacidad/licencia a 3.1.46 byte a byte', () => {
   const { api } = entorno(GS);
-  assert.equal(api.APP_VERSION, '3.1.47'); assert.equal(api.APP_VERSION_NUM, 30147);
-  assert.equal(GS, fs.readFileSync('servidor/Codigo_MiPedido_3.1.47.txt', 'utf8'));
+  assert.equal(api.APP_VERSION, '3.1.48'); assert.equal(api.APP_VERSION_NUM, 30148);
+  assert.equal(GS, fs.readFileSync('servidor/Codigo_MiPedido_3.1.48.txt', 'utf8'));
+  assert.equal(require('./proteger-comprobantes.cjs').servidor(GS), fs.readFileSync('servidor/Codigo_MiPedido_3.1.47.txt', 'utf8'));
   assert.equal(require('./proteger-privacidad-licencia.cjs').servidor(GS), fs.readFileSync('servidor/Codigo_MiPedido_3.1.46.txt', 'utf8'));
 });
 

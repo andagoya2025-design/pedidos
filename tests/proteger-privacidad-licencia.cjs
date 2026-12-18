@@ -33,7 +33,8 @@ const BLOQUES=[
 ];
 module.exports.BLOQUES=BLOQUES;
 module.exports.servidor=function(src){
- assert.equal(src,fs.readFileSync('servidor/Codigo_MiPedido_3.1.47.txt','utf8'),'TXT 3.1.47 idéntico a Codigo.gs');
+ src=require('./proteger-comprobantes.cjs').servidor(src); // 3.1.48: primero se revierte el comprobante
+ assert.equal(src,fs.readFileSync('servidor/Codigo_MiPedido_3.1.47.txt','utf8'),'TXT 3.1.47 idéntico a la fuente revertida');
  for(const [nuevo,viejo] of BLOQUES){assert.equal(src.split(nuevo).length-1,1,'bloque 3.1.47 esperado una sola vez');src=src.replace(nuevo,()=>viejo);}
  assert.equal(src,fs.readFileSync('servidor/Codigo_MiPedido_3.1.46.txt','utf8'),'fuera de privacidad y licencia 3.1.47 el servidor es idéntico a 3.1.46');
  return src;

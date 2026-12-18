@@ -3,7 +3,7 @@
 // 1) Con las columnas en su orden normal, el resultado es IDÉNTICO byte a byte al del script 3.1.42 (mismas operaciones).
 // 2) Con columnas movidas, extras del dueño, títulos repetidos o faltantes, nada se cruza y nada se graba a ciegas.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), crypto = require('node:crypto');
-const GS_NUEVO = fs.readFileSync('servidor/Codigo.gs', 'utf8');
+const GS_NUEVO = require('./proteger-comprobantes.cjs').servidor(fs.readFileSync('servidor/Codigo.gs', 'utf8')); // 3.1.48: se compara el servidor sin las columnas nuevas del comprobante (su prueba propia está en comprobantes-servidor.test.js)
 const GS_VIEJO = fs.readFileSync('servidor/Codigo_MiPedido_3.1.42.txt', 'utf8');
 
 function fmt(d, tz, f) {

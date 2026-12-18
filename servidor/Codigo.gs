@@ -18,11 +18,11 @@
  * ============================================================
  */
 
-var APP_VERSION = '3.1.47';
+var APP_VERSION = '3.1.48';
 // Marcador opaco, sin datos de pedidos. Una ejecución de Apps Script tiene su propio estado.
 var syncPendiente_ = false;
 var gpsPendiente_ = false, gpsSolo_ = false; // 3.1.42: los puntos GPS no mueven la señal general de sincronización
-var APP_VERSION_NUM = 30147; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
+var APP_VERSION_NUM = 30148; // 3.1.0 -> 30100 (la pantalla compara con su mínimo)
 var SESION_SEGUNDOS = 21600;  // 6 h; se renueva con cada uso
 var ROLES = ['dueno', 'cajero', 'motorizado'];
 
@@ -44,7 +44,8 @@ var HOJAS = {
     /* 3.1.3 */ ['clave_seguimiento', 't'],
     /* 3.1.5 */ ['cuenta_pago', 't'], ['pago_verificado_fecha', 'd'],
     /* 3.1.6 */ ['distancia_km', 'n'], ['hora_ventana_fin', 'd'], ['incidencia_motivo', 't'], ['anulado_por', 't'], ['propina_pago_json','t'],
-    /* 3.1.41 */ ['listo', 'd']],
+    /* 3.1.41 */ ['listo', 'd'],
+    /* 3.1.48 */ ['comprobante_ids', 't'], ['comprobante_hashes', 't'], ['comprobante_subido', 'd'], ['comprobante_subio', 't'], ['comprobante_ref', 't'], ['pago_verificado_por', 't']],
   pedido_detalle: [['id', 't'], ['pedido_id', 't'], ['plato_id', 't'], ['nombre', 't'], ['precio', 'm'], ['cantidad', 'n'], ['extras', 't'], ['total_linea', 'm']],
   clientes: [['id', 't'], ['telefono', 't'], ['nombre', 't'], ['direccion', 't'], ['referencia', 't'], ['lat', 'n'], ['lng', 'n'], ['pedidos', 'n'], ['total_gastado', 'm'], ['ultimo_pedido', 'd'], ['creado', 'd'],
     /* 3.0 */ ['entregados', 'n'], ['sellos', 'n'],
@@ -119,6 +120,7 @@ var CONFIG_DEFECTO = {
   minutos_alerta_senal: '5',
   ayuda_vigencia_horas: '12', // 3.1.33: horas que una alerta de ayuda sin atender sigue visible
   dias_guardar_rastreo: '30',
+  comprobante_dias_guardar: '', // 3.1.48: vacío = el comprobante se conserva mientras exista el pedido; con días, se borra pasado ese plazo (lo confirma el contador del negocio)
   privacidad_texto: '',      // vacío = texto por defecto (privacidad.html)
   formato_hora: '24',        // 24 | 12
   meta_entregas_dia: '',     // 3.1: meta diaria de entregas por motorizado (vacío = sin meta)
@@ -242,6 +244,11 @@ var ACCIONES = {
   privacidadPublica:  { tipo: 'publica', fn: accionPrivacidadPublica_ },
   /* ---- 3.1.3 ---- */
   fotoEntregaVer:     { tipo: 'sesion',  roles: ['dueno', 'cajero', 'motorizado'], fn: accionFotoEntregaVer_ },
+  /* 3.1.48 comprobante de pago (privado) */
+  comprobanteSubir:   { tipo: 'publica', fn: accionComprobanteSubir_ },
+  comprobanteSubirPanel:{ tipo: 'sesion', roles: ['dueno', 'cajero'], fn: accionComprobanteSubirPanel_ },
+  comprobanteVer:     { tipo: 'sesion',  roles: ['dueno', 'cajero'], fn: accionComprobanteVer_ },
+  comprobanteBorrar:  { tipo: 'dueno',   fn: accionComprobanteBorrar_ },
   motorizadoFoto:     { tipo: 'dueno',   fn: accionMotorizadoFoto_ },
   /* ---- 3.1.5 ---- */
   pedidosSeguir:      { tipo: 'publica', fn: accionPedidosSeguir_ },
@@ -696,6 +703,7 @@ function accionConfigGuardar_(data, ctx) {
     if (k === 'ayuda_vigencia_horas' && !(Number(v) >= 1 && Number(v) <= 72)) throw fallo_('Horas de vigencia no válidas (1 a 72).');
     if (k === 'dias_guardar_rastreo' && !(Number(v) >= 1 && Number(v) <= 365)) throw fallo_('Días no válidos (1 a 365).');
     if (k === 'formato_hora' && ['12', '24'].indexOf(v) < 0) throw fallo_('Formato de hora no válido.');
+    if (k === 'comprobante_dias_guardar' && v !== '' && !(Number(v) >= 30 && Number(v) <= 3650)) throw fallo_('Días de comprobantes no válidos (30 a 3650, o vacío).'); // 3.1.48
     if ((k === 'meta_entregas_dia' || k === 'bono_meta') && v !== '' && !(Number(v) >= 0 && Number(v) <= 1000)) throw fallo_('Meta o bono no válidos.');
     /* 3.1.3 */
     if (k === 'efectivo_permitido' && ['SI', 'NO'].indexOf(v) < 0) throw fallo_('Valor no válido.');
@@ -1270,6 +1278,7 @@ function pedidoSalida_(r, detalle) {
   o.codigo_entrega = ''; // 3.1: solo lo ve el cliente (pedidoConsultar), nunca el personal
   o.tiene_foto = !!String(r.foto_entrega || ''); // 3.1.3: la foto se ve con fotoEntregaVer (privada)
   delete o.foto_entrega;
+  o.comprobantes = comprobanteIds_(r).length; delete o.comprobante_ids; delete o.comprobante_hashes; // 3.1.48: el comprobante solo se abre con comprobanteVer (privado)
   return o;
 }
 
@@ -2202,7 +2211,7 @@ function accionPedidoConsultar_(data) {
     p.codigo_entrega = nuevoCod;
   }
   var cli = leerTabla_('clientes').filter(function (c) { return String(c.id) === String(p.cliente_id); })[0];
-  return { ok: true, data: { numero: String(p.numero), seguimiento: String(p.clave_seguimiento || '') ? String(p.numero) + '-' + String(p.clave_seguimiento) : '', estado: String(p.estado), creado: iso_(p.creado),
+  return { ok: true, data: { numero: String(p.numero), seguimiento: String(p.clave_seguimiento || '') ? String(p.numero) + '-' + String(p.clave_seguimiento) : '', estado: String(p.estado), comprobantes: comprobanteIds_(p).length, creado: iso_(p.creado),
     forma_pago: String(p.forma_pago), pago_verificado: p.pago_verificado === true, cuenta_pago: String(p.cuenta_pago || ''), /* 3.1.5 */
     preparando: iso_(p.preparando), en_camino: iso_(p.en_camino), entregado: iso_(p.entregado), listo: iso_(p.listo), /* 3.1.41 */ hora_estimada: iso_(p.hora_estimada), total: redondear_(p.total),
     detalle: detallePorPedido_([String(p.id)])[String(p.id)] || [],
@@ -2898,7 +2907,7 @@ function accionPedidoPagoVerificar_(data, ctx) {
     if(SpreadsheetApp.getActive().getSheetByName('pedido_cambios')&&cambiosPedido_().some(function(x){return String(x.pedido_id)===String(p.id)&&String(x.estado)==='Aplicando';}))throw fallo_('Conciliar la aplicación incompleta antes de verificar el pago.');
     var verificar=data.verificado!==false;
     if(p.pago_verificado===verificar&&(verificar?!!p.pago_verificado_fecha:true))return {ok:true,data:{pedido:pedidoSalida_(p),repetido:true}};
-    actualizarCampos_('pedidos', p._fila, p, { pago_verificado: verificar, pago_verificado_fecha: verificar ? new Date() : '' });
+    actualizarCampos_('pedidos', p._fila, p, { pago_verificado: verificar, pago_verificado_fecha: verificar ? new Date() : '', pago_verificado_por: verificar ? String(ctx.sesion.usuario || '') : '' });
     p = buscarPedido_(data.id, ctx);
   } finally { lock.releaseLock(); }
   bitacora_(ctx.sesion, 'CAJA', data.verificado !== false ? 'TRANSFERENCIA_VERIFICADA' : 'TRANSFERENCIA_PENDIENTE', p.numero, ctx.dispositivo);
@@ -4618,7 +4627,7 @@ function buscarPedidosTexto_(data, ctx) {
 function accionPrivacidadPublica_() {
   var cfg = leerConfig_();
   return { ok: true, data: { negocio: String(cfg.negocio_nombre), whatsapp: String(cfg.whatsapp || ''), ciudad: String(cfg.ciudad || ''), texto: String(cfg.privacidad_texto || ''), politicas: String(cfg.politicas_texto || ''),
-    anos_clientes: String(cfg.anos_limpieza_clientes || '2'), dias_rastreo: String(cfg.dias_guardar_rastreo || '30'), dias_historial: String(cfg.dias_historial_cliente || '30') } };
+    anos_clientes: String(cfg.anos_limpieza_clientes || '2'), dias_rastreo: String(cfg.dias_guardar_rastreo || '30'), dias_historial: String(cfg.dias_historial_cliente || '30'), dias_comprobante: String(cfg.comprobante_dias_guardar || '') } };
 }
 
 /* El dueño borra los datos personales de un cliente (quedan los totales para la contabilidad). */
@@ -4668,6 +4677,7 @@ function limpiarDatosViejos() {
       actualizarCampos_('pedidos', p._fila, p, { foto_entrega: '' });
       fotos++;
     });
+    limpiarComprobantes_(cfg); // 3.1.48: solo si el negocio fijó un plazo en días (Ajustes → Pagos)
     fotos += limpiarFotosFavores_(limite); // 3.1.45: también las fotos de factura de favores
     bitacora_({ usuario: 'sistema', rol: '', local_id: 'TODOS' }, 'PRIVACIDAD', 'LIMPIEZA', n + ' puntos de recorrido y ' + fotos + ' fotos de entrega (más de ' + dias + ' días)', '');
   } finally { lock.releaseLock(); }
@@ -4761,6 +4771,143 @@ function agotadosPorLocal_() {
   });
   return res;
 }
+
+/* >>> 3.1.48 COMPROBANTE DE PAGO: privado (sin enlace público), menos de 1 MB, en el Drive del negocio. Subir ≠ verificar. */
+var COMPROBANTE_MAX_BYTES = 1048576;
+var COMPROBANTE_MAX_FOTOS = 5;
+var MESES_ES_ = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+function comprobanteLista_(texto) { return String(texto || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+function comprobanteIds_(p) { return comprobanteLista_(p && p.comprobante_ids); }
+function comprobanteHashes_(p) { return comprobanteLista_(p && p.comprobante_hashes); }
+function comprobanteHash_(bytes) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+function comprobanteSubcarpeta_(padre, nombre) {
+  var it = padre.getFoldersByName(nombre);
+  return it.hasNext() ? it.next() : padre.createFolder(nombre);
+}
+/* «MiPedido · Comprobantes / 2026 / 12 · Diciembre» */
+function comprobanteCarpeta_(cfg) {
+  var z = zona_(cfg), ahora = new Date();
+  var mes = Number(Utilities.formatDate(ahora, z, 'MM'));
+  var raiz = carpetaFotos_('MiPedido · Comprobantes');
+  return comprobanteSubcarpeta_(comprobanteSubcarpeta_(raiz, Utilities.formatDate(ahora, z, 'yyyy')), ('0' + mes).slice(-2) + ' · ' + MESES_ES_[mes - 1]);
+}
+/* «2026-12-17 · PED-0001 · Aníbal Velasco · $7,00» (la segunda foto termina en « · 2») */
+function comprobanteNombre_(p, cfg, numeroFoto) {
+  var cliente = String(p.cliente_nombre || '').replace(/[\\\/:*?"<>|\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+  var total = '$' + redondear_(p.total).toFixed(2).replace('.', ',');
+  var base = Utilities.formatDate(new Date(), zona_(cfg), 'yyyy-MM-dd') + ' · ' + String(p.numero) + ' · ' + (cliente ? cliente + ' · ' : '') + total;
+  return numeroFoto > 1 ? base + ' · ' + numeroFoto : base;
+}
+function comprobanteLeer_(foto) {
+  var m = /^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+\/=]+)$/.exec(String(foto || ''));
+  if (!m) throw fallo_('El comprobante no es válido. Usa una foto JPG o PNG, o un PDF.', 'COMPROBANTE');
+  if (m[2].length > 1500000) throw fallo_('El comprobante pesa más de 1 MB. Elige otra foto o toma una captura.', 'COMPROBANTE');
+  var bytes = Utilities.base64Decode(m[2]);
+  if (bytes.length > COMPROBANTE_MAX_BYTES) throw fallo_('El comprobante pesa más de 1 MB. Elige otra foto o toma una captura.', 'COMPROBANTE');
+  if (bytes.length < 200) throw fallo_('El archivo está vacío o dañado. Elige otra foto.', 'COMPROBANTE');
+  return { tipo: m[1], bytes: bytes, ext: m[1] === 'application/pdf' ? 'pdf' : m[1] === 'image/png' ? 'png' : m[1] === 'image/webp' ? 'webp' : 'jpg' };
+}
+/* Guarda un comprobante más (nunca sobrescribe los anteriores). «buscar» devuelve el pedido ya con candado. */
+function comprobanteGuardar_(buscar, data, quien, dispositivo, exigirNoVerificado) {
+  var arch = comprobanteLeer_(data.foto);
+  var lock = candado_(), p, res;
+  try {
+    p = buscar();
+    if (!esDigital_(p.forma_pago)) throw fallo_('Este pedido no es por transferencia ni Deuna.', 'COMPROBANTE');
+    if (String(p.estado) === 'Anulado') throw fallo_('Este pedido fue anulado.', 'COMPROBANTE');
+    if (exigirNoVerificado && p.pago_verificado === true) throw fallo_('Tu pago ya está verificado. ¡Gracias!', 'COMPROBANTE');
+    var cfg = leerConfig_(), hash = comprobanteHash_(arch.bytes);
+    var ids = comprobanteIds_(p), hs = comprobanteHashes_(p);
+    if (hs.indexOf(hash) >= 0) {
+      res = { repetido: true, n: ids.length, otro: '' };
+    } else {
+      if (ids.length >= COMPROBANTE_MAX_FOTOS) throw fallo_('Este pedido ya tiene ' + COMPROBANTE_MAX_FOTOS + ' comprobantes. Escríbenos por WhatsApp.', 'COMPROBANTE');
+      var otro = '';
+      leerTabla_('pedidos').forEach(function (x) { if (!otro && String(x.id) !== String(p.id) && comprobanteHashes_(x).indexOf(hash) >= 0) otro = String(x.numero); });
+      var f;
+      try { f = comprobanteCarpeta_(cfg).createFile(Utilities.newBlob(arch.bytes, arch.tipo, comprobanteNombre_(p, cfg, ids.length + 1) + '.' + arch.ext)); }
+      catch (e) {
+        bitacora_({ usuario: 'sistema', rol: '', local_id: '' }, 'COMPROBANTES', 'ERROR_DRIVE', String(e && e.message || e).slice(0, 220), '');
+        throw fallo_('No se pudo guardar el comprobante. Intenta más tarde.', 'FOTO');
+      }
+      var cambios = { comprobante_ids: ids.concat([f.getId()]).join(','), comprobante_hashes: hs.concat([hash]).join(','), comprobante_subido: new Date(), comprobante_subio: quien };
+      var ref = limpiarTexto_(data.referencia, 40);
+      if (ref) cambios.comprobante_ref = ref;
+      actualizarCampos_('pedidos', p._fila, p, cambios);
+      res = { repetido: false, n: ids.length + 1, otro: otro };
+    }
+  } finally { lock.releaseLock(); }
+  bitacora_({ usuario: quien, rol: '', local_id: String(p.local_id) }, 'COMPROBANTES', res.repetido ? 'SUBIR_REPETIDA' : 'SUBIR', String(p.numero) + ' · foto ' + res.n + (res.otro ? ' · ya usada en ' + res.otro : ''), dispositivo);
+  res.numero = String(p.numero); res.id = String(p.id);
+  return res;
+}
+
+/* El cliente sube su comprobante con el enlace de seguimiento (PED-0001-clave). Límite de intentos por pedido. */
+function accionComprobanteSubir_(data) {
+  frenoRevisar_('COMP_MAL', 30, 'Demasiados intentos. Espera unos minutos o escríbenos por WhatsApp.');
+  var sg = limpiarTexto_(data.s, 40), p0 = pedidoPorClave_(sg);
+  if (!p0) { frenoAnotar_('COMP_MAL', 600); throw fallo_('No encontramos ese pedido. Abre tu enlace de seguimiento.', 'NO_EXISTE'); }
+  frenoRevisar_('COMP_' + p0.id, 8, 'Ya enviaste varias fotos de este pedido. Escríbenos por WhatsApp.');
+  var r = comprobanteGuardar_(function () { var p = pedidoPorClave_(sg); if (!p) throw fallo_('No encontramos ese pedido.', 'NO_EXISTE'); return p; }, data, 'cliente', '', true);
+  frenoAnotar_('COMP_' + r.id, 3600);
+  return { ok: true, data: { numero: r.numero, comprobantes: r.n, repetido: r.repetido } };
+}
+
+/* Dueño o cajero adjunta el comprobante que el cliente mandó por WhatsApp (queda quién y cuándo). */
+function accionComprobanteSubirPanel_(data, ctx) {
+  var quien = String(ctx.sesion.usuario || '') + ' (' + String(ctx.sesion.rol || '') + ')';
+  var r = comprobanteGuardar_(function () { return buscarPedido_(data.id, ctx); }, data, quien, ctx.dispositivo, false);
+  return { ok: true, data: { pedido: pedidoSalida_(buscarPedido_(data.id, ctx)), repetido: r.repetido, duplicada_en: r.otro } };
+}
+
+/* Abrir un comprobante: solo dueño y cajero de su local; cada apertura queda en la bitácora (quién y cuándo). */
+function accionComprobanteVer_(data, ctx) {
+  var p = buscarPedido_(data.id, ctx), ids = comprobanteIds_(p);
+  if (!ids.length) throw fallo_('Este pedido no tiene comprobante.', 'NO_EXISTE');
+  var n = (data.n === undefined || data.n === null) ? ids.length - 1 : Math.floor(numero_(data.n));
+  if (n < 0 || n >= ids.length) throw fallo_('Ese comprobante no existe.', 'NO_EXISTE');
+  var blob;
+  try { blob = DriveApp.getFileById(ids[n]).getBlob(); }
+  catch (e) { throw fallo_('No se pudo abrir el comprobante. Intenta más tarde.', 'FOTO'); }
+  bitacora_(ctx.sesion, 'COMPROBANTES', 'VER', String(p.numero) + ' · foto ' + (n + 1), ctx.dispositivo);
+  return { ok: true, data: { numero: String(p.numero), total: ids.length, n: n, subido: iso_(p.comprobante_subido), subio: String(p.comprobante_subio || ''), ref: String(p.comprobante_ref || ''), imagen: 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes()) } };
+}
+
+/* Borrado a pedido del titular: solo el dueño, con motivo; queda en la bitácora. */
+function accionComprobanteBorrar_(data, ctx) {
+  var motivo = limpiarTexto_(data.motivo, 200);
+  if (motivo.length < 5) throw fallo_('Escribe el motivo del borrado (mínimo 5 letras).');
+  var lock = candado_(), p, borradas = 0;
+  try {
+    p = buscarPedido_(data.id, ctx);
+    var ids = comprobanteIds_(p);
+    if (!ids.length) throw fallo_('Este pedido no tiene comprobante.', 'NO_EXISTE');
+    ids.forEach(function (fid) { try { DriveApp.getFileById(fid).setTrashed(true); borradas++; } catch (e) { console.error('comprobante: ' + e); } });
+    actualizarCampos_('pedidos', p._fila, p, { comprobante_ids: '', comprobante_hashes: '', comprobante_subido: '', comprobante_subio: '', comprobante_ref: '' });
+  } finally { lock.releaseLock(); }
+  bitacora_(ctx.sesion, 'COMPROBANTES', 'BORRAR', String(p.numero) + ' · ' + borradas + ' foto(s) · motivo: ' + motivo, ctx.dispositivo);
+  return { ok: true, data: { pedido: pedidoSalida_(buscarPedido_(data.id, ctx)) } };
+}
+
+/* Plazo configurable (Ajustes → Pagos). Vacío = se conservan. Se llama dentro de limpiarDatosViejos (que ya tiene el candado). */
+function limpiarComprobantes_(cfg) {
+  var dias = numero_(cfg.comprobante_dias_guardar);
+  if (!(dias >= 30)) return 0;
+  var limite = new Date(Date.now() - dias * 86400000), n = 0;
+  leerTabla_('pedidos').forEach(function (p) {
+    var ids = comprobanteIds_(p);
+    if (!ids.length || !(p.comprobante_subido instanceof Date) || p.comprobante_subido >= limite) return;
+    ids.forEach(function (fid) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { console.error('comprobante: ' + e); } });
+    actualizarCampos_('pedidos', p._fila, p, { comprobante_ids: '', comprobante_hashes: '', comprobante_subido: '', comprobante_subio: '', comprobante_ref: '' });
+    n++;
+  });
+  if (n) bitacora_({ usuario: 'sistema', rol: '', local_id: 'TODOS' }, 'PRIVACIDAD', 'LIMPIEZA_COMPROBANTES', n + ' pedido(s) con comprobante de más de ' + dias + ' días', '');
+  return n;
+}
+/* <<< 3.1.48 */
 
 /* Foto de entrega (privada): dueño y cajero de su local; el motorizado solo las suyas. */
 function accionFotoEntregaVer_(data, ctx) {
@@ -4867,7 +5014,7 @@ function accionMisPedidos_(data) {
     .sort(function (a, b) { return (b.creado instanceof Date ? b.creado.getTime() : 0) - (a.creado instanceof Date ? a.creado.getTime() : 0); }).slice(0, 30);
   var det = detallePorPedido_(suyos.map(function (p) { return String(p.id); }));
   return { ok: true, data: { nombre: String(cli.nombre).split(/\s+/)[0], pedidos: suyos.map(function (p) {
-    return { numero: String(p.numero), s: String(p.clave_seguimiento || '') ? String(p.numero) + '-' + String(p.clave_seguimiento) : '', estado: String(p.estado), creado: iso_(p.creado), total: redondear_(p.total), local_id: String(p.local_id),
+    return { numero: String(p.numero), s: String(p.clave_seguimiento || '') ? String(p.numero) + '-' + String(p.clave_seguimiento) : '', estado: String(p.estado), comprobantes: comprobanteIds_(p).length, creado: iso_(p.creado), total: redondear_(p.total), local_id: String(p.local_id),
       items: (det[String(p.id)] || []).map(function (d) { return { p: d.plato_id, c: d.cantidad, n: d.nombre }; }) };
   }) } };
 }
