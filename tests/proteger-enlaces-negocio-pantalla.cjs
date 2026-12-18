@@ -69,7 +69,7 @@ const BLOQUES={
 module.exports.NUEVOS=[];
 module.exports.BLOQUES=BLOQUES;
 module.exports.revertir=function(archivo,contenido){
- contenido=require('./proteger-flujo-pago-pantalla.cjs').revertir(archivo,contenido); // 3.1.80: primero el flujo de pago; la cadena sigue con 3.1.79
+ contenido=require('./proteger-mejoras-3181-pantalla.cjs').revertir(archivo,contenido); // 3.1.81: primero las mejoras; la cadena sigue con 3.1.80 y 3.1.79
  if(!BLOQUES[archivo])return contenido;
  let t=Buffer.isBuffer(contenido)?contenido.toString('utf8'):contenido;
  for(const [nuevo,viejo] of BLOQUES[archivo]){assert.equal(t.split(nuevo).length-1,1,archivo+': bloque 3.1.78 esperado una sola vez');t=t.replace(nuevo,()=>viejo);}

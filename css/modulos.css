@@ -218,6 +218,14 @@ button.plato-foto { border: 0; padding: 0; width: 100%; cursor: zoom-in; positio
 .sugeridos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 4px 0 6px; }
 .sugerido { display: grid; gap: 4px; justify-items: center; text-align: center; padding: 10px; border: 1.5px solid var(--borde); border-radius: 16px; background: var(--superficie); cursor: pointer; font: inherit; color: inherit; min-height: 48px; }
 .sugerido.elegido { border-color: var(--exito); background: color-mix(in srgb, var(--exito) 10%, var(--superficie)); }
+.sugerido { cursor: default; align-content: start; }
+.sug-precio { font-size: 13px; color: var(--texto-2, inherit); }
+.sug-ctrl { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; width: 100%; }
+.sug-agregar { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--primario, #c0392b); background: transparent; color: var(--primario, #c0392b); font: inherit; font-weight: 700; cursor: pointer; }
+.sug-b { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--borde); background: var(--superficie); font: inherit; font-size: 20px; font-weight: 700; line-height: 1; cursor: pointer; color: inherit; }
+.sug-n { min-width: 28px; text-align: center; font-weight: 800; font-size: 17px; }
+.sug-total { margin: 8px 0 0; text-align: center; font-weight: 700; color: var(--exito); }
+@media (max-width: 380px) { .sugeridos { gap: 8px; } .sug-b { width: 40px; height: 40px; } }
 .sug-foto { width: 72px; height: 72px; border-radius: 14px; overflow: hidden; display: grid; place-items: center; background: var(--superficie-2); }
 .sug-foto { position: relative; flex: none; }
 .sug-foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -955,3 +963,42 @@ details.otras-fechas[open] summary { margin-bottom: 10px; }
 }
 @media (max-width: 380px) { .mp-resumen { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "est tot" "ped ped" "cli cli" "pag pag" "pri flc"; } }
 /* <<< 3.1.79 */
+
+/* 3.1.81 · tamaños táctiles y legibilidad (cliente) */
+.casilla { min-height: 48px; align-items: center; padding: 10px 0; }
+.casilla input { width: 26px; height: 26px; }
+.casilla a { display: inline-block; padding: 8px 2px; }
+.pedir-pie .enlace, .pedir-pie a, #pwa-actualizar { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 10px; font-size: 14px; }
+#pwa-version, .pedir-pie small { font-size: 12px; }
+.preenvio-linea .item-sub, .item-sub { font-size: 13px; }
+
+/* 3.1.81 · pedidos activos plegables */
+.seg-plegable { border: 1px solid var(--borde); border-radius: 18px; background: var(--superficie); margin: 8px 0 12px; box-shadow: 0 1px 2px rgba(28,25,23,.05), 0 8px 22px rgba(28,25,23,.06); }
+.seg-plegable > summary { list-style: none; display: grid; gap: 4px; padding: 14px 16px; min-height: 56px; cursor: pointer; }
+.seg-plegable > summary::-webkit-details-marker { display: none; }
+.seg-plegable > summary b { font-size: 16px; }
+.seg-plegable .seg-resumen { font-size: 13.5px; color: var(--texto-2); overflow-wrap: anywhere; }
+.seg-plegable > summary em.seg-falta { font-style: normal; font-weight: 700; color: #92400E; background: #FEF3C7; border-radius: 999px; padding: 6px 10px; font-size: 13.5px; justify-self: start; }
+.seg-plegable > summary i.seg-toca { font-style: normal; font-size: 14px; font-weight: 700; color: var(--acento); }
+.seg-plegable[open] > summary { border-bottom: 1px solid var(--borde); }
+.seg-plegable > :not(summary) { margin-left: 12px; margin-right: 12px; }
+.seg-plegable > :last-child { margin-bottom: 12px; }
+
+/* 3.1.81 · panel premium: texto legible, «Ver detalle», datos en filas, visor */
+.mip-premium-admin .mp-resumen, .mip-premium-admin .mp-detalle, .mp-resumen, .mp-detalle, .mp-sello, .mp-cabeza { word-spacing: .08em; letter-spacing: 0; font-kerning: normal; text-rendering: optimizeLegibility; font-synthesis: none; }
+.mp-tit, .mp-cabeza { letter-spacing: .05em; word-spacing: .2em; }
+.mip-premium-admin #contenido .pedido-total.mp-total { letter-spacing: 0; }
+.mp-pago { min-width: 0; align-content: center; }
+.mp-sello { max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.mp-flecha { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 14px; font-weight: 700; color: var(--acento, #C2410C); white-space: nowrap; }
+.mp-flecha i { font-style: normal; font-size: 16px; }
+@media (min-width: 1100px) { .mp-cabeza, .mp-resumen { grid-template-columns: 128px 150px minmax(0,1.2fr) minmax(150px,1.5fr) 84px minmax(120px,160px) 108px; } }
+.mp-dato { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); gap: 2px 12px; margin-top: 10px; font-size: 14px; align-items: baseline; }
+.mp-dato > span { color: var(--texto-2); }
+.mp-dato > b { font-weight: 600; overflow-wrap: anywhere; }
+.mp-dato > small { grid-column: 2; color: var(--texto-2); font-size: 13px; }
+.mp-botones .btn { font-weight: 700; }
+
+.seg-plegable .seg-toca .t-ce, .seg-plegable[open] .seg-toca .t-ab { display: none; }
+.seg-plegable[open] .seg-toca .t-ce { display: inline; }
+.cmp-full .cmp-zn { color: #fff; }

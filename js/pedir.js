@@ -606,12 +606,32 @@
     var elegido = await UI.ventana({
       icono: '🥤', titulo: '¿Le agregas algo?', texto: 'Lo que más piden para acompañar:',
       html: '<div class="sugeridos">' + sug.slice(0, 4).map(function (p) {
-        return '<button class="sugerido" type="button" data-s="' + UI.esc(p.id) + '"><span class="sug-foto" data-ico="' + iconoCategoria(p) + '">' + fotoHtml(p) + '</span><b>' + UI.esc(p.nombre) + '</b><span>' + UI.dinero(p.precio) + ' · Toca para agregar</span></button>';
-      }).join('') + '</div>',
+        return '<div class="sugerido" data-s="' + UI.esc(p.id) + '"><span class="sug-foto" data-ico="' + iconoCategoria(p) + '">' + fotoHtml(p) + '</span><b>' + UI.esc(p.nombre) + '</b><span class="sug-precio">' + UI.dinero(p.precio) + '</span><div class="sug-ctrl"></div></div>';
+      }).join('') + '</div><p class="sug-total" id="sug-total" hidden></p>',
       alAbrir: function (v) {
+        /* 3.1.81: cada producto con − cantidad + (0 = no agregado). Mismo comportamiento con 1 o 100 productos. */
+        function pintarSug() {
+          var suma = 0;
+          UI.$$('.sugerido', v).forEach(function (c) {
+            var pid = c.getAttribute('data-s'), p = plato(pid), n = cantidadPlato(pid), nom = UI.esc(p.nombre);
+            suma += Math.round(Number(p.precio) * 100) * n;
+            c.classList.toggle('elegido', n > 0);
+            c.querySelector('.sug-precio').textContent = n > 0 ? textoSugeridoPreenvio(p, n) : UI.dinero(p.precio);
+            c.querySelector('.sug-ctrl').innerHTML = n > 0
+              ? '<button class="sug-b" type="button" data-s-menos aria-label="' + (n === 1 ? 'Quitar ' : 'Quitar uno de ') + nom + '">' + (n === 1 ? '🗑' : '−') + '</button><output class="sug-n" aria-live="polite">' + n + '</output><button class="sug-b" type="button" data-s-mas aria-label="Agregar uno más de ' + nom + '">+</button>'
+              : '<button class="sug-agregar" type="button" data-s-mas aria-label="Agregar ' + nom + '">+ Agregar</button>';
+          });
+          var t = UI.$('#sug-total', v);
+          if (t) { t.hidden = suma === 0; t.textContent = suma ? 'Agregado a tu pedido: ' + UI.dinero(suma / 100) : ''; }
+        }
+        pintarSug();
         v.addEventListener('click', function (e) {
-          var b = e.target.closest('[data-s]'); if (!b) return;
-          var pid=b.getAttribute('data-s'); if(sumar(pid,1)!==true)return; b.classList.add('elegido'); b.querySelector('span:last-child').textContent=textoSugeridoPreenvio(plato(pid),cantidadPlato(pid));
+          var bt = e.target.closest('[data-s-mas],[data-s-menos]'); if (!bt) return;
+          var c = bt.closest('[data-s]'); if (!c) return;
+          var pid = c.getAttribute('data-s');
+          if (bt.hasAttribute('data-s-mas')) { if (sumar(pid, 1) !== true) return; }
+          else if (cantidadPlato(pid) > 0) sumar(pid, -1);
+          pintarSug();
         });
       },
       botones: [{ texto: 'Continuar', valor: true }]
@@ -931,7 +951,7 @@
       (conPropina ? '<div class="tarjeta"><h3 style="margin-top:0">Propina para el motorizado <small style="font-weight:600;color:var(--texto-2)">(opcional)</small></h3><div class="segmento">' +
         [0, 0.5, 1, 2].map(function (v) { return '<button type="button" data-propina="' + v + '" class="' + (pago.propina === v ? 'activo' : '') + '">' + (v ? UI.dinero(v) : 'Sin propina') + '</button>'; }).join('') + '</div><p class="ayuda" style="margin:8px 0 0">Va completa para quien te lleva el pedido. 🙌</p></div>' : '') +
       '<div class="tarjeta"><details' + (MEM.leer('ultimo_cupon') ? ' open' : '') + '><summary>🏷️ ¿Tienes un cupón o una nota para la cocina?</summary>' +
-      '<div class="campo" style="margin-top:12px"><label for="pe-cupon">Cupón de descuento</label><input class="entrada" id="pe-cupon" name="cupon" maxlength="30" autocapitalize="characters" spellcheck="false"><button class="btn secundario chico" type="button" id="pe-aplicar" style="margin-top:7px">Aplicar</button><span class="ayuda" id="pe-cupon-estado">Comprueba el descuento antes de enviar tu pedido.</span></div>' +
+      '<div class="campo" style="margin-top:12px"><label for="pe-cupon">Cupón de descuento</label><input class="entrada" id="pe-cupon" name="cupon" maxlength="30" autocapitalize="characters" spellcheck="false"><button class="btn secundario chico" type="button" id="pe-aplicar" aria-label="Aplicar cupón de descuento" style="margin-top:7px">Aplicar cupón</button><span class="ayuda" id="pe-cupon-estado">Comprueba el descuento antes de enviar tu pedido.</span></div>' +
       '<div class="campo" style="margin-bottom:0"><label for="pe-notas">Nota para la cocina</label><textarea class="entrada" id="pe-notas" name="notas" maxlength="300" placeholder="Ej. sin ají"></textarea></div></details></div>' +
       '<div class="tarjeta"><div id="totales"></div>' +
       '<label class="casilla"><input type="checkbox" name="acepta_privacidad" id="pe-privacidad"' + (checkoutMem['acepta_privacidad'] ? ' checked' : '') + '> <span>Acepto que usen mi nombre, celular y dirección (y la foto de mi comprobante de pago, si la subo) solo para este pedido. <a href="privacidad.html" target="_blank" rel="noopener">Aviso de privacidad</a></span></label>' +
@@ -1029,7 +1049,7 @@
     var lista = items();
     if (!lista.length) return irA(1);
     $('#resumen-items').innerHTML = '<div class="resumen-cabeza"><h3 style="margin:0">Tu pedido</h3><button class="btn secundario chico" type="button" id="btn-mas-platos">＋ Agregar más</button></div>' + lista.map(function (it, i) {
-      return '<div class="preenvio-linea"><div class="preenvio-cabecera"><div class="preenvio-mini" data-revision-foto="'+UI.esc(it.plato.id)+'">'+fotoHtml(it.plato)+'</div><div><b>' + UI.esc(it.plato.nombre) + '</b><div class="item-sub">'+UI.dinero(unitario(it))+' c/u con extras</div></div></div>'+
+      return '<div class="preenvio-linea"><div class="preenvio-cabecera"><div class="preenvio-mini" data-revision-foto="'+UI.esc(it.plato.id)+'">'+fotoHtml(it.plato)+'</div><div><b>' + UI.esc(it.plato.nombre) + '</b><div class="item-sub">'+UI.dinero(unitario(it))+' c/u'+(it.extras&&it.extras.length?' con extras':'')+'</div></div></div>'+
         '<div class="preenvio-importe"><span>'+it.cantidad+' × plato base</span><span>'+UI.dinero(Math.round(Number(it.plato.precio)*100)*it.cantidad/100)+'</span></div>'+desgloseExtrasPreenvio(it)+
         '<div class="preenvio-importe preenvio-total"><b>Subtotal</b><b>'+UI.dinero(unitario(it)*it.cantidad)+'</b></div><div class="preenvio-acciones">'+
         '<div class="contador"><button type="button" data-r-menos="' + i + '" aria-label="Quitar uno">' + (it.cantidad === 1 ? '🗑' : '−') + '</button><input type="number" min="0" max="1000" inputmode="numeric" data-r-cant="' + i + '" value="' + it.cantidad + '" aria-label="Cantidad de ' + UI.esc(it.plato.nombre) + '"><button type="button" data-r-mas="' + i + '" aria-label="Agregar uno">＋</button></div>'+
@@ -1072,7 +1092,7 @@
         det='<div class="ux-resumen-item"><span>'+esc(d.cantidad+' × '+UI.dinero(it.plato.precio))+'</span><b>'+mon(cent(it.plato.precio)*d.cantidad/100)+'</b></div>'+
           Array.from(grupos,function(par){var e=it.plato.extras.find(function(x){return x.nombre===par[0];}),n=par[1]*d.cantidad;return '<div class="ux-resumen-item revision-extra"><span>'+esc(n+' × '+par[0]+(e?' · '+UI.dinero(e.precio)+' c/u':''))+'</span><b>'+ (e?mon(importeExtraPreenvio(e,n)):'—')+'</b></div>';}).join('');
       }else{
-        det='<div class="ux-resumen-item"><span>'+esc(d.cantidad+' × '+UI.dinero(d.precio)+' c/u con extras')+(extras?'<small>'+esc(extras)+'</small>':'')+'</span><b>'+mon(d.total_linea)+'</b></div>';
+        det='<div class="ux-resumen-item"><span>'+esc(d.cantidad+' × '+UI.dinero(d.precio)+' c/u'+(extras?' con extras':''))+(extras?'<small>'+esc(extras)+'</small>':'')+'</span><b>'+mon(d.total_linea)+'</b></div>';
       }
       return '<section class="ux-comparacion-grupo" data-revision-linea><div class="revision-producto">'+foto+'<b>'+esc(d.nombre)+'</b></div>'+det+'<div class="ux-resumen-item revision-subtotal"><span>Subtotal del producto</span><b>'+mon(d.total_linea)+'</b></div></section>';
     }).join('');
@@ -1319,8 +1339,8 @@
       (p.forma_pago === 'deuna' && c.deuna_qr_url ? '<div class="pago-qr"><b>Paga con Deuna</b><img src="' + UI.esc(c.deuna_qr_url) + '" alt="QR de Deuna del local" referrerpolicy="no-referrer"><small>Monto: ' + UI.dinero(p.total) + ' · Referencia: ' + UI.esc(p.numero) + '</small>' +
         '<button class="btn borde chico" type="button" id="btn-guardar-qr">💾 Guardar QR</button><small>¿Pagas desde este mismo teléfono? Guarda el QR y en Deuna elige «Escanear» → «Galería».</small></div>' : '') +
       (p.forma_pago === 'transferencia' ? '<div style="text-align:left;margin-top:12px">' + tarjetasCuentasSolo(p) + '</div>' : '') +
-      (UI.esDigital(p.forma_pago) ? '<div class="paso-flujo"><span>2</span><div><b>Sube la foto de tu comprobante</b> de ' + UI.esc(p.numero) + ' · ' + UI.dinero(p.total) + (UI.digitos(wa) ? ' (o envíalo por WhatsApp)' : '') + '</div></div>' +
-        (global.COMPROBANTE && x ? global.COMPROBANTE.tarjeta({ numero: p.numero, total: p.total, comprobantes: 0 }, x) : '') +
+      (UI.esDigital(p.forma_pago) ? '<div class="paso-flujo"><span>2</span><div><b>Sube la foto de tu comprobante</b> de ' + UI.esc(p.numero) + ' · ' + UI.dinero(p.total) + '</div></div>' +
+        (global.COMPROBANTE && x ? global.COMPROBANTE.tarjeta({ numero: p.numero, total: p.total, comprobantes: 0 }, x, { sinTitulo: true }) : '') +
         '<div class="paso-flujo"><span>3</span><div><b>Espera la confirmación.</b> Tu pedido se prepara cuando veamos el pago en nuestra cuenta. Si pagas desde otro banco puede tardar un poco.</div></div>' : '') +
       '<div class="acciones" style="margin-top:16px">' +
       (UI.digitos(wa) ? '<button class="btn' + (UI.esDigital(p.forma_pago) && global.COMPROBANTE ? ' borde' : '') + '" type="button" id="btn-wa">💬 ' + (UI.esDigital(p.forma_pago) ? (global.COMPROBANTE ? 'O envíalo por WhatsApp' : 'Enviar comprobante') : 'Avisar por WhatsApp') + '</button>' : '') +
@@ -1506,7 +1526,7 @@
     actualizarExitoVigente(lista,res,solicitudesPorPedido);
     /* 3.1.79: cuando el local ya empezó a preparar, la tarjeta «Pedido enviado» ya no hace falta: queda el seguimiento. */
     (function () { var ev = cuerpo() && cuerpo().querySelector('[data-exito-vigente]'), rr = ev && exitoVigente && res[exitoVigente.numero]; if (rr && ['Preparando', 'En camino', 'Entregado'].indexOf(rr.estado) >= 0) ev.style.display = 'none'; })();
-    var acceso = $('#btn-mi-pedido'); if (acceso) { acceso.hidden = !act.length; acceso.textContent = 'Mi pedido activo (' + act.length + ')'; }
+    var acceso = $('#btn-mi-pedido'); if (acceso) { acceso.hidden = true; /* 3.1.81: el bloque plegable «Mis pedidos activos» lo reemplaza (sin dos controles para lo mismo) */ acceso.textContent = 'Mi pedido activo (' + act.length + ')'; }
     var abiertosPrevios=UI.$$('[data-pedido-desplegable][open]',cont).map(function(d){return d.getAttribute('data-pedido-desplegable');});
     var habiaDesplegables=UI.$$('[data-pedido-desplegable]',cont).length>0;
     var conocidos=UI.$$('[data-pedido-desplegable]',cont).map(function(d){return d.getAttribute('data-pedido-desplegable');}); // 3.1.80
@@ -1518,7 +1538,14 @@
       var faltaComp=r&&!r.consulta_error&&!r.no_existe&&UI.esDigital(r.forma_pago)&&r.pago_verificado!==true&&Number(r.comprobantes||0)===0&&(r.estado==='Recibido'||r.estado==='Preparando');
       return '<details class="seg-pedido-compacto" data-pedido-desplegable="'+UI.esc(x.n)+'" '+(abrir?'open':'')+'><summary><b>'+UI.esc(x.n)+'</b><span>'+UI.esc(UI.dinero(r&&!r.consulta_error&&!r.no_existe?r.total:x.t))+'</span><small>'+UI.esc(abierta?abierta.estado==='Cotizada'?'Propuesta por aceptar':abierta.estado==='Confirmada cliente'?'Cambio aceptado':'Modificación en revisión':r&&!r.consulta_error&&!r.no_existe?r.estado:x.e)+'</small>'+(faltaComp?'<em class="seg-falta">⚠️ Falta tu comprobante</em>':'')+'<i class="seg-toca">'+(abrir?'Toca para cerrar':'Toca para abrir')+' ▾</i></summary>'+contenido+'</details>';
     }
-    cont.innerHTML = (act.length ? '<h3>Mis pedidos activos ('+act.length+')</h3>' : '') + (act.length>1?'<p class="seg-guia">Tienes '+act.length+' pedidos. Toca cada uno para ver su estado o subir su comprobante.</p>':'') + act.map(tarjetaActiva).join('') +
+    /* 3.1.81: el bloque de pedidos activos es plegable (no tapa el menú al hacer otro pedido). Abierto solo si el cliente lo pidió. */
+    var plegPrev = UI.$('#seg-plegable', cont), plegAbierto = !!abrir || (plegPrev ? plegPrev.open : false);
+    function segPlegable(n, abierto, cuerpo) {
+      var falta = act.some(function (x) { var r = res[x.n]; return r && !r.consulta_error && !r.no_existe && UI.esDigital(r.forma_pago) && r.pago_verificado !== true && Number(r.comprobantes || 0) === 0 && (r.estado === 'Recibido' || r.estado === 'Preparando'); });
+      var estados = act.map(function (x) { var r = res[x.n]; return UI.esc(x.n) + ' · ' + UI.esc((r && !r.consulta_error && !r.no_existe && r.estado) || x.e || ''); }).join(' &nbsp;|&nbsp; ');
+      return '<details class="seg-plegable" id="seg-plegable"' + (abierto ? ' open' : '') + '><summary><b>Mis pedidos activos (' + n + ')</b><span class="seg-resumen">' + estados + '</span>' + (falta ? '<em class="seg-falta">⚠️ Falta tu comprobante</em>' : '') + '<i class="seg-toca"><span class="t-ab">Toca para ver tu pedido ▾</span><span class="t-ce">Toca para cerrar ▴</span></i></summary>' + cuerpo + '</details>';
+    }
+    cont.innerHTML = (act.length ? segPlegable(act.length, plegAbierto, (act.length>1?'<p class="seg-guia">Tienes '+act.length+' pedidos. Toca cada uno para ver su estado o subir su comprobante.</p>':'') + act.map(tarjetaActiva).join('')) : '') +
       (hist.length ? '<details class="seg-caja mis-pedidos"' + '' + '><summary><b>🧾 Mis pedidos anteriores</b> <small>(' + hist.length + ')</small></summary>' +
         '<div class="lista">' + hist.map(function (x) {
           var fecha = new Date(x.f || Date.now());

@@ -58,6 +58,9 @@ jobs:
       - name: Flujo de pago del cliente (pasos 1-2-3, foto, dos pedidos)
         run: node tests/navegador-flujo-pago.cjs
 
+      - name: Mejoras 3.1.81 (sugeridos, plegado, visor, panel)
+        run: node tests/navegador-mejoras-3181.cjs
+
       - name: Seguridad y acceso por rol en móvil y escritorio
         run: node tests/navegador-seguridad.cjs
 

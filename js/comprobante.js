@@ -67,14 +67,14 @@
       leer: { i: '⚠️', f: 1, t: 'No se pudo abrir el archivo', s: '«' + nom + '»',
         w: 'El archivo puede estar dañado o todavía descargándose.',
         l: ['Vuelve a tomar la foto o a descargar el archivo.', 'Si sigue igual, prueba con otro.'], b: 'Elegir otro archivo' },
-      red: { i: '📶', f: 1, t: 'No se pudo enviar', s: esc(e.mensaje || 'Revisa tu conexión'),
-        w: 'Tu comprobante sigue listo en este teléfono; no se perdió.',
-        l: ['Revisa tu internet y toca <b>Enviar comprobante</b> otra vez.', 'Si no funciona, mándalo por WhatsApp.'], b: 'Entendido' }
+      red: { i: '⚠️', f: 1, solo: 1, t: 'No se pudo enviar', s: esc(e.mensaje || 'Revisa tu conexión'),
+        w: 'Tu comprobante sigue guardado; no se perdió.',
+        l: ['Toca <b>Enviar comprobante</b> otra vez o mándalo por WhatsApp.'], b: 'Entendido' }
     }[e.tipo] || null;
     if (!A) return '';
     return '<div class="cmp-aviso' + (A.f ? ' f' : '') + '" role="alert"><div class="cmp-aviso-h"><div class="cmp-aviso-i">' + A.i + '</div><div><b>' + esc(A.t) + '</b><small>' + A.s + '</small></div></div>' +
       '<div class="cmp-aviso-w"><b>¿Por qué?</b> ' + esc(A.w) + '</div><ul>' + A.l.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' +
-      '<div class="cmp-aviso-b"><button type="button" class="p" data-cmp-aviso="otro">📷 ' + esc(A.b) + '</button><button type="button" class="s" data-cmp-aviso="ok">Entendido</button></div></div>';
+      '<div class="cmp-aviso-b">' + (A.solo ? '<button type="button" class="p" data-cmp-aviso="ok">' + esc(A.b) + '</button>' : '<button type="button" class="p" data-cmp-aviso="otro">' + esc(A.b) + '</button><button type="button" class="s" data-cmp-aviso="ok">Entendido</button>') + '</div></div>';
   }
 
   function estilos() {
@@ -97,6 +97,9 @@
       '.cmp-aviso-b{display:flex;gap:8px;flex-wrap:wrap}.cmp-aviso-b button{min-height:44px;padding:0 14px;border-radius:12px;border:0;font-weight:700;font-size:14px;cursor:pointer}.cmp-aviso-b .p{background:#c2410c;color:#fff}.cmp-aviso-b .s{background:#f5ebe0;color:#7c2d12}',
       '@media(max-width:520px){.cmp-aviso-b button{flex:1 1 100%}}',
       '.cmp-visor img{display:block;max-width:100%;max-height:70vh;margin:0 auto;border-radius:12px}.cmp-visor small{display:block;margin-top:8px;color:#57534e;font-size:13px}.cmp-visor .cmp-nav{display:flex;gap:8px;justify-content:center;margin-top:10px}',
+      '.cmp-barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:0 0 10px}.cmp-barra button,.cmp-barra a{min-height:44px;min-width:44px;padding:0 14px;border-radius:12px;border:1px solid #d6d3d1;background:#fff;color:#1c1917;font:700 15px/1 inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.cmp-zn{min-width:52px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}',
+      '.cmp-marco{overflow:auto;max-height:60vh;border-radius:12px;background:#f5f5f4;text-align:center;touch-action:pan-x pan-y pinch-zoom}.cmp-marco img{display:inline-block;max-height:none;cursor:zoom-in;transition:transform .15s}',
+      '[data-cmp-visor].cmp-full{position:fixed;inset:0;z-index:100000;background:#111;padding:12px;overflow:auto}.cmp-full .cmp-marco{max-height:calc(100vh - 150px);background:#111}.cmp-full small{color:#e7e5e4}',
       'body.exito-activo #seguimiento,body.exito-activo #btn-mi-pedido{display:none !important}',
       '.paso-flujo{display:flex;gap:10px;align-items:flex-start;text-align:left;margin:14px 0 8px;font-size:15px;line-height:1.35}',
       '.paso-flujo>span{flex:none;width:26px;height:26px;border-radius:50%;background:#C2410C;color:#fff;font-weight:800;display:grid;place-items:center;font-size:14px}',
@@ -114,16 +117,16 @@
   }
 
   /* ---------- Cliente: tarjeta dentro del seguimiento ---------- */
-  function tarjeta(r, x) {
+  function tarjeta(r, x, opt) {
     estilos();
     var num = String(r.numero), s = String((x && x.s) || r.s || r.seguimiento || '');
     if (!s) return '';
     var e = est(num);
     return '<div class="cmp-card" data-cmp="' + esc(num) + '" data-cmp-s="' + esc(s) + '">' +
-      '<div class="cmp-tit"><span aria-hidden="true">📷</span><div>' + (Number(r.comprobantes) > 0 ? 'Ya recibimos tu comprobante' : 'Sube tu comprobante') + '<small>' + (Number(r.comprobantes) > 0 ? 'Lo estamos revisando. Puedes enviar otro si lo necesitas.' : 'Así verificamos tu pago más rápido') + '</small></div></div>' +
+      ((opt && opt.sinTitulo && !(Number(r.comprobantes) > 0)) ? '' : '<div class="cmp-tit"><div>' + (Number(r.comprobantes) > 0 ? 'Ya recibimos tu comprobante' : 'Sube tu comprobante') + '<small>' + (Number(r.comprobantes) > 0 ? 'Lo estamos revisando. Puedes enviar otro si lo necesitas.' : 'Así verificamos tu pago más rápido') + '</small></div></div>') +
       '<label class="cmp-drop" data-cmp-drop><input type="file" accept="image/*,application/pdf" data-cmp-file aria-label="Elegir la foto del comprobante"><span data-cmp-info></span></label>' +
       '<div data-cmp-aviso-caja></div>' +
-      '<div class="cmp-priv">🔒 Solo el restaurante ve esta foto. Si quieres, <b>tapa tu número de cuenta</b> antes de subirla.</div>' +
+      '<div class="cmp-priv">🔒 Solo el restaurante la ve. Puedes tapar tu número de cuenta; deja visibles el monto y la fecha.</div>' +
       '<input class="cmp-ref" type="text" inputmode="numeric" maxlength="40" placeholder="Número de transacción (opcional)" data-cmp-ref value="' + esc(e.ref || '') + '" aria-label="Número de transacción, opcional">' +
       '<button type="button" class="cmp-enviar" data-cmp-enviar disabled>Enviar comprobante</button>' +
       '<div data-cmp-msg></div></div>';
@@ -170,8 +173,8 @@
     }).catch(function (err) {
       e.subiendo = false;
       var m = String((err && err.message) || '');
-      var viejo = /acci[oó]n|no existe|desconocid/i.test(m) && !/1 MB|pedido|comprobante/i.test(m);
-      e.aviso = { tipo: 'red', mensaje: viejo ? 'El sistema del restaurante aún no admite fotos. Envíalo por WhatsApp.' : (m || 'Revisa tu conexión') };
+      var viejo = /acci[oó]n no reconocida/i.test(m); /* 3.1.81: solo ese texto exacto del servidor; cualquier otro error se muestra tal cual */
+      e.aviso = { tipo: 'red', mensaje: viejo ? 'El sistema del restaurante necesita actualizarse para recibir fotos. Envíalo por WhatsApp.' : (m || 'Revisa tu conexión') };
       var c2 = document.querySelector('[data-cmp="' + num + '"]') || card; pintarTarjeta(c2);
     });
   }
@@ -232,9 +235,21 @@
           caja.innerHTML = '<span class="ayuda">Cargando el comprobante…</span>';
           DATOS.pedir('comprobanteVer', { id: pedido.id, n: i }).then(function (r) {
             var pdf = /^data:application\/pdf/.test(r.imagen);
-            caja.innerHTML = (pdf ? '<a class="btn" target="_blank" rel="noopener" href="' + r.imagen + '">📄 Abrir el PDF</a>' : '<img src="' + r.imagen + '" alt="Comprobante del pedido ' + esc(r.numero) + '">') +
+            /* 3.1.81: visor con herramientas (acercar, alejar, girar, pantalla completa, descargar) para leer monto, fecha y número */
+            var barra = '<div class="cmp-barra" role="toolbar" aria-label="Herramientas de la foto"><button type="button" data-z="-" aria-label="Alejar">−</button><span class="cmp-zn" data-zn aria-live="polite">100%</span><button type="button" data-z="+" aria-label="Acercar">+</button><button type="button" data-rot aria-label="Girar la foto">Girar</button><button type="button" data-full aria-label="Pantalla completa">Pantalla completa</button><a href="' + r.imagen + '" download="comprobante-' + esc(r.numero) + '.jpg">Descargar</a></div>';
+            caja.innerHTML = (pdf ? '<a class="btn" target="_blank" rel="noopener" href="' + r.imagen + '">📄 Abrir el PDF</a>' : barra + '<div class="cmp-marco" data-marco><img src="' + r.imagen + '" alt="Comprobante del pedido ' + esc(r.numero) + '"></div>') +
               '<small>' + (r.total > 1 ? 'Foto ' + (r.n + 1) + ' de ' + r.total + ' · ' : '') + (r.subido ? 'Subido el ' + esc(UI.fechaHora(r.subido)) : '') + (r.subio ? ' por ' + esc(r.subio) : '') + (r.ref ? '<br>Referencia: <b>' + esc(r.ref) + '</b>' : '') + '</small>' +
               (r.total > 1 ? '<div class="cmp-nav">' + (r.n > 0 ? '<button class="btn borde chico" type="button" data-cmp-ant>◀ Anterior</button>' : '') + (r.n < r.total - 1 ? '<button class="btn borde chico" type="button" data-cmp-sig>Siguiente ▶</button>' : '') + '</div>' : '');
+            var im = caja.querySelector('[data-marco] img');
+            if (im) {
+              var zoom = 1, giro = 0, zn = caja.querySelector('[data-zn]'), full = caja.querySelector('[data-full]');
+              var aplicar = function () { im.style.width = (zoom * 100) + '%'; im.style.maxWidth = zoom > 1 ? 'none' : '100%'; im.style.transform = giro ? 'rotate(' + giro + 'deg)' : ''; zn.textContent = Math.round(zoom * 100) + '%'; };
+              Array.prototype.forEach.call(caja.querySelectorAll('[data-z]'), function (b) { b.onclick = function () { zoom = Math.max(1, Math.min(4, Math.round((zoom + (b.getAttribute('data-z') === '+' ? 0.5 : -0.5)) * 10) / 10)); aplicar(); }; });
+              caja.querySelector('[data-rot]').onclick = function () { giro = (giro + 90) % 360; aplicar(); };
+              full.onclick = function () { var on = !caja.classList.contains('cmp-full'); caja.classList.toggle('cmp-full', on); full.textContent = on ? 'Salir de pantalla completa' : 'Pantalla completa'; };
+              im.onclick = function () { full.click(); };
+              aplicar();
+            }
             var a = caja.querySelector('[data-cmp-ant]'), s = caja.querySelector('[data-cmp-sig]');
             if (a) a.onclick = function () { cargar(r.n - 1); }; if (s) s.onclick = function () { cargar(r.n + 1); };
           }).catch(function (e) { caja.innerHTML = '<span class="ayuda">⚠️ ' + esc(e.message) + '</span>'; });

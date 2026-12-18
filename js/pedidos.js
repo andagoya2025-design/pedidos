@@ -454,21 +454,22 @@
     if (p.distancia_km !== '' && Number(p.distancia_km) > Number(APP.publico && APP.publico.cobertura_km || 0) && Number(APP.publico && APP.publico.cobertura_km) > 0) sellos.push('<span class="mp-sello aviso">⚠️ Lejos: ' + UI.esc(p.distancia_km) + ' km</span>');
     var accionesDet = '';
     if (p.estado !== 'Anulado') {
-      if (sinPago && (verificarActivo() || preparaTrasVerificar())) accionesDet += '<button class="btn chico" type="button" data-accion="verificar" data-id="' + UI.esc(p.id) + '">🏦 Verificar pago</button>';
-      if (digital && Number(p.comprobantes) > 0) accionesDet += '<button class="btn borde chico" type="button" data-accion="ver_comprobante" data-id="' + UI.esc(p.id) + '">🧾 Ver comprobante</button>';
-      if (digital && !p.pago_verificado && !cerradoP) accionesDet += '<button class="btn borde chico" type="button" data-accion="pedir_comprobante" data-id="' + UI.esc(p.id) + '">🙏 Pedir comprobante</button>';
-      if (UI.digitos(p.telefono)) accionesDet += '<button class="btn borde chico" type="button" data-accion="avisar" data-id="' + UI.esc(p.id) + '">💬 Avisar por WhatsApp</button>';
-      if (digital) accionesDet += '<button class="btn borde chico" type="button" data-accion="subir_comprobante" data-id="' + UI.esc(p.id) + '">📷 Subir comprobante</button>';
-      accionesDet += '<button class="btn secundario chico" type="button" data-accion="mas" data-id="' + UI.esc(p.id) + '">⋯ Más</button>';
+      /* 3.1.81: «Verificar pago» ya está en la fila (no se repite); con comprobante recibido no se ofrece pedirlo ni subirlo otra vez (queda en «Más»). */
+      var tieneComp = Number(p.comprobantes) > 0;
+      if (digital && tieneComp) accionesDet += '<button class="btn chico" type="button" data-accion="ver_comprobante" data-id="' + UI.esc(p.id) + '">Ver comprobante</button>';
+      if (digital && !tieneComp && !p.pago_verificado && !cerradoP) accionesDet += '<button class="btn borde chico" type="button" data-accion="pedir_comprobante" data-id="' + UI.esc(p.id) + '">Pedir comprobante</button>';
+      if (digital && !tieneComp) accionesDet += '<button class="btn borde chico" type="button" data-accion="subir_comprobante" data-id="' + UI.esc(p.id) + '">Subir comprobante</button>';
+      if (UI.digitos(p.telefono)) accionesDet += '<button class="btn borde chico" type="button" data-accion="avisar" data-id="' + UI.esc(p.id) + '">Avisar por WhatsApp</button>';
+      accionesDet += '<button class="btn secundario chico" type="button" data-accion="mas" data-id="' + UI.esc(p.id) + '">Más opciones</button>';
     }
     var detalle = abierto ? '<div class="mp-detalle">' +
       '<div class="mp-col"><div class="mp-tit">LO QUE PIDIÓ</div>' +
         '<ul class="pedido-items">' + (p.detalle || []).map(function (d) { return '<li><b>' + d.cantidad + '×</b> ' + UI.esc(d.nombre) + (d.extras ? ' <span class="pedido-linea">(' + UI.esc(d.extras) + ')</span>' : '') + '</li>'; }).join('') + '</ul>' +
-        (p.propina ? '<div class="mp-sub">🙌 Propina ' + UI.dinero(p.propina) + '</div>' : '') + (p.calificacion ? '<div class="mp-sub">' + '★'.repeat(p.calificacion) + '</div>' : '') +
+        (p.propina ? '<div class="mp-dato"><span>Propina</span><b>' + UI.dinero(p.propina) + '</b></div>' : '') + (p.calificacion ? '<div class="mp-sub">' + '★'.repeat(p.calificacion) + '</div>' : '') +
         (p.notas ? '<div class="banda" style="margin:8px 0 0;padding:8px 10px">📝 <span>' + UI.esc(p.notas) + '</span></div>' : '') +
-        (dom ? '<div class="mp-sub">🛵 ' + UI.esc(p.direccion || 'Ubicación por mapa') + (p.referencia ? ' · ' + UI.esc(p.referencia) : '') + '<br><small>' + UI.fuenteUbicacion(p) + '</small></div>' : '<div class="mp-sub">' + tipoTxt + '</div>') +
-        (APP.local === 'TODOS' ? '<div class="mp-sub">📍 ' + UI.esc(APP.nombreLocal(p.local_id)) + '</div>' : '') +
-        (p.cuenta_pago ? '<div class="mp-sub">🏦 Dijo que pagó a: <b>' + UI.esc(p.cuenta_pago) + '</b></div>' : '') +
+        (dom ? '<div class="mp-dato"><span>Entrega</span><b>' + UI.esc(p.direccion || 'Ubicación por mapa') + (p.referencia ? ' · ' + UI.esc(p.referencia) : '') + '</b><small>' + UI.fuenteUbicacion(p) + '</small></div>' : '<div class="mp-dato"><span>Entrega</span><b>' + tipoTxt + '</b></div>') +
+        (APP.local === 'TODOS' ? '<div class="mp-dato"><span>Local</span><b>' + UI.esc(APP.nombreLocal(p.local_id)) + '</b></div>' : '') +
+        (p.cuenta_pago ? '<div class="mp-dato"><span>Dijo que pagó a</span><b>' + UI.esc(p.cuenta_pago) + '</b></div>' : '') +
         (p.estado === 'Anulado' ? '<div class="mp-sub">Motivo: ' + UI.esc(p.motivo_anulacion) + '</div>' : '') + '</div>' +
       (digital ? '<div class="mp-col mp-comp"><div class="mp-tit">COMPROBANTE</div>' +
         (Number(p.comprobantes) > 0 ? '<button type="button" class="mp-mini" data-accion="ver_comprobante" data-id="' + UI.esc(p.id) + '" data-mini="' + UI.esc(p.id) + '" aria-label="Ampliar el comprobante"><small>Cargando…</small></button>' +
@@ -486,7 +487,7 @@
       '<div class="mp-c mp-pago">' + sellos.join('') + '</div>' +
       '<div class="mp-c mp-total pedido-total">' + UI.dinero(p.total) + '</div>' +
       '<div class="mp-c mp-principal">' + (p.estado === 'Anulado' ? '' : principal) + '</div>' +
-      '<div class="mp-c mp-flecha" aria-hidden="true">' + (abierto ? '⌃' : '⌄') + '</div></div>' +
+      '<div class="mp-c mp-flecha" aria-hidden="true"><span>' + (abierto ? 'Ocultar' : 'Ver detalle') + '</span> <i>' + (abierto ? '▴' : '▾') + '</i></div></div>' +
       detalle + '</article>';
     /* <<< 3.1.79 */
   }

@@ -55,5 +55,9 @@ test('Regreso al resumen restaura datos aun sin cupón aplicado',()=>{
 test('Sugeridos muestran cantidad y subtotal acumulado; no anuncian éxito al fallar suma',()=>{
   const ctx={UI:{dinero:n=>'$'+n.toFixed(2)}};vm.createContext(ctx);vm.runInContext(cut('function textoSugeridoPreenvio(','function codigoSesion('),ctx);
   assert.equal(ctx.textoSugeridoPreenvio({precio:.5},2),'2 × $0.50 = $1.00');
-  assert.match(src,/if\(sumar\(pid,1\)!==true\)return;.*textoSugeridoPreenvio\(plato\(pid\),cantidadPlato\(pid\)\)/);
+  /* 3.1.81: cada sugerido tiene − cantidad + (quitar baja hasta 0); no anuncia éxito si la suma falla */
+  assert.match(src,/if \(sumar\(pid, 1\) !== true\) return;/);
+  assert.match(src,/else if \(cantidadPlato\(pid\) > 0\) sumar\(pid, -1\);/);
+  assert.match(src,/textoSugeridoPreenvio\(p, n\)/);
+  assert.match(src,/data-s-menos/);assert.match(src,/data-s-mas/);
 });
