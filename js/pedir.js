@@ -243,6 +243,7 @@
   }
   function irA(n) {
     paso = n;
+    document.body.classList.remove('exito-activo'); // 3.1.80: al salir de «Pedido enviado» vuelve el seguimiento
     if (mapa) { mapa.destruir(); mapa = null; }
     global.scrollTo({ top: 0, behavior: 'smooth' });
     if (n === 1) pintarMenu(); else if (n === 2) pintarEntrega(); else pintarConfirmar();
@@ -1297,7 +1298,7 @@
     var html='<div class="tarjeta exito-grande" data-exito-vigente><h2>'+titulo+'</h2><div class="numero-pedido">'+UI.esc(e.numero)+'</div>'+importe+'<button class="btn borde bloque" type="button" id="btn-seguir">Ver mis pedidos</button><button class="btn secundario bloque" type="button" id="btn-nuevo">Hacer otro pedido</button></div>';
     cuerpo().innerHTML=html;
     $('#btn-nuevo').addEventListener('click',function(){irA(1);});
-    $('#btn-seguir').addEventListener('click',function(){pintarSeguimiento(true);});
+    $('#btn-seguir').addEventListener('click',function(){document.body.classList.remove('exito-activo');pintarSeguimiento(true);});
   }
 
   function pintarExito(p) {
@@ -1314,13 +1315,13 @@
       '<div class="numero-pedido">' + UI.esc(p.numero) + '</div>' +
       '<p style="margin:8px 0 0">Total: <b>' + UI.dinero(p.total) + '</b>' + (p.descuento ? ' · Descuento ' + UI.dinero(p.descuento) : '') + (p.premio ? ' · 🎁 Premio ' + UI.dinero(p.premio) : '') + '</p>' +
       (p.hora_llegada ? '<p class="subtitulo">Ventana solicitada: ' + UI.esc(UI.ventanaHora(p.hora_llegada, p.hora_ventana_fin, Number(cfg().ventana_minutos) || 30)) + ' aprox. Por confirmar.</p>' : '<p class="subtitulo">Tiempo orientativo: ' + UI.esc(p._rango || rangoPreparacion()) + '</p>') +
-      (UI.esDigital(p.forma_pago) ? '<div class="paso-flujo"><span>1</span><b>Paga ' + UI.dinero(p.total) + '</b> ' + (p.forma_pago === 'deuna' ? 'con Deuna' : 'a esta cuenta') + ', con la referencia <b>' + UI.esc(p.numero) + '</b></div>' : '') +
+      (UI.esDigital(p.forma_pago) ? '<div class="paso-flujo"><span>1</span><div><b>Paga ' + UI.dinero(p.total) + '</b> ' + (p.forma_pago === 'deuna' ? 'con Deuna' : 'a esta cuenta') + ', con la referencia <b>' + UI.esc(p.numero) + '</b></div></div>' : '') +
       (p.forma_pago === 'deuna' && c.deuna_qr_url ? '<div class="pago-qr"><b>Paga con Deuna</b><img src="' + UI.esc(c.deuna_qr_url) + '" alt="QR de Deuna del local" referrerpolicy="no-referrer"><small>Monto: ' + UI.dinero(p.total) + ' · Referencia: ' + UI.esc(p.numero) + '</small>' +
         '<button class="btn borde chico" type="button" id="btn-guardar-qr">💾 Guardar QR</button><small>¿Pagas desde este mismo teléfono? Guarda el QR y en Deuna elige «Escanear» → «Galería».</small></div>' : '') +
       (p.forma_pago === 'transferencia' ? '<div style="text-align:left;margin-top:12px">' + tarjetasCuentasSolo(p) + '</div>' : '') +
-      (UI.esDigital(p.forma_pago) ? '<div class="paso-flujo"><span>2</span><b>Sube la foto de tu comprobante</b> de ' + UI.esc(p.numero) + ' · ' + UI.dinero(p.total) + (UI.digitos(wa) ? ' (o envíalo por WhatsApp)' : '') + '</div>' +
+      (UI.esDigital(p.forma_pago) ? '<div class="paso-flujo"><span>2</span><div><b>Sube la foto de tu comprobante</b> de ' + UI.esc(p.numero) + ' · ' + UI.dinero(p.total) + (UI.digitos(wa) ? ' (o envíalo por WhatsApp)' : '') + '</div></div>' +
         (global.COMPROBANTE && x ? global.COMPROBANTE.tarjeta({ numero: p.numero, total: p.total, comprobantes: 0 }, x) : '') +
-        '<div class="paso-flujo"><span>3</span><b>Espera</b> tu pedido se prepara cuando confirmemos el pago en nuestra cuenta. Te avisamos apenas lo veamos. Si pagas desde otro banco puede tardar un poco.</div>' : '') +
+        '<div class="paso-flujo"><span>3</span><div><b>Espera la confirmación.</b> Tu pedido se prepara cuando veamos el pago en nuestra cuenta. Si pagas desde otro banco puede tardar un poco.</div></div>' : '') +
       '<div class="acciones" style="margin-top:16px">' +
       (UI.digitos(wa) ? '<button class="btn' + (UI.esDigital(p.forma_pago) && global.COMPROBANTE ? ' borde' : '') + '" type="button" id="btn-wa">💬 ' + (UI.esDigital(p.forma_pago) ? (global.COMPROBANTE ? 'O envíalo por WhatsApp' : 'Enviar comprobante') : 'Avisar por WhatsApp') + '</button>' : '') +
       '<button class="btn borde" type="button" id="btn-seguir">🔎 Ver cómo va</button></div>' +
@@ -1332,7 +1333,8 @@
     var wu = $('#btn-wa-ubic'); if (wu) wu.addEventListener('click', function () { UI.abrirWhatsApp(wa, 'Hola, soy ' + p.cliente_nombre + '. Te envío mi ubicación para el pedido *' + p.numero + '* 👇'); });
     var gq = $('#btn-guardar-qr'); if (gq) gq.addEventListener('click', function () { UI.trabajando(gq, function () { return guardarQR(c.deuna_qr_url, p.numero); }); });
     $('#btn-nuevo').addEventListener('click', function () { irA(1); });
-    $('#btn-seguir').addEventListener('click', function () { pintarSeguimiento(true); });
+    $('#btn-seguir').addEventListener('click', function () { document.body.classList.remove('exito-activo'); pintarSeguimiento(true); });
+    document.body.classList.add('exito-activo'); // 3.1.80: mientras se ve «Pedido enviado», el seguimiento no compite arriba
     pintarSeguimiento();
   }
 

@@ -97,6 +97,7 @@
       '.cmp-aviso-b{display:flex;gap:8px;flex-wrap:wrap}.cmp-aviso-b button{min-height:44px;padding:0 14px;border-radius:12px;border:0;font-weight:700;font-size:14px;cursor:pointer}.cmp-aviso-b .p{background:#c2410c;color:#fff}.cmp-aviso-b .s{background:#f5ebe0;color:#7c2d12}',
       '@media(max-width:520px){.cmp-aviso-b button{flex:1 1 100%}}',
       '.cmp-visor img{display:block;max-width:100%;max-height:70vh;margin:0 auto;border-radius:12px}.cmp-visor small{display:block;margin-top:8px;color:#57534e;font-size:13px}.cmp-visor .cmp-nav{display:flex;gap:8px;justify-content:center;margin-top:10px}',
+      'body.exito-activo #seguimiento,body.exito-activo #btn-mi-pedido{display:none !important}',
       '.paso-flujo{display:flex;gap:10px;align-items:flex-start;text-align:left;margin:14px 0 8px;font-size:15px;line-height:1.35}',
       '.paso-flujo>span{flex:none;width:26px;height:26px;border-radius:50%;background:#C2410C;color:#fff;font-weight:800;display:grid;place-items:center;font-size:14px}',
       '.seg-guia{margin:6px 0 10px;font-size:15px;color:var(--texto-2,#5b5249)}',
