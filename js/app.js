@@ -166,7 +166,7 @@
   /* >>> 3.1.79 línea de versiones: «📱 Pantalla 3.1.79 · ☁️ Cloud 3.1.48» (ámbar si el script quedó viejo) */
   function lineaVersiones() {
     var el = document.getElementById('mp-version');
-    if (!el) { el = document.createElement('div'); el.id = 'mp-version'; var nav = UI.$('#navegacion'); nav.parentNode.insertBefore(el, nav.nextSibling); }
+    if (!el) { el = document.createElement('div'); el.id = 'mp-version'; var cont = UI.$('#contenido'); cont.parentNode.insertBefore(el, cont.nextSibling); }
     var c = window.APP_CONFIG || {}, n = APP.nube || {};
     var viejo = typeof n.num === 'number' && n.num < (c.versionScriptEsperadaNum || 0);
     var nube = typeof n.num === 'number' ? (n.version || String(n.num)) : '';
