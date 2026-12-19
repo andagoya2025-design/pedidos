@@ -58,6 +58,9 @@ jobs:
       - name: Flujo de pago del cliente (pasos 1-2-3, foto, dos pedidos)
         run: node tests/navegador-flujo-pago.cjs
 
+      - name: Lote premium 3.1.86 (barra de avance, cuadros con pie fijo, iconos de línea)
+        run: node tests/navegador-premium-3186.cjs
+
       - name: Mejoras 3.1.81 (sugeridos, plegado, visor, panel)
         run: node tests/navegador-mejoras-3181.cjs
       - name: Premium 3.1.82 (detalle, menú agrupado, visor, ventanas)

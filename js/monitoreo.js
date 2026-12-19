@@ -140,8 +140,8 @@
       '<div class="monitor-datos"><span>Hoy: <b>' + m.hoy.entregas + '</b> entregas</span>' + (m.hoy.minutos !== null ? '<span>⏱️ ' + m.hoy.minutos + ' min</span>' : '') + (m.hoy.estrellas !== null ? '<span>⭐ ' + m.hoy.estrellas + '</span>' : '') +
       '<span>💵 Debe' + (APP.local && APP.local !== 'TODOS' ? ' en este local' : '') + ' ' + UI.esc(UI.dinero(m.debe)) + '</span></div>' +
       (m.ultimo_punto ? '<div class="item-sub">📍 Último punto: hace ' + hace + ' min · <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + m.ultimo_punto.lat + ',' + m.ultimo_punto.lng + '">abrir en Maps</a></div>' : '') +
-      '<div class="acciones"><button class="btn secundario chico" type="button" data-llamar="' + UI.esc(m.celular) + '">📞 Llamar</button>' +
-      '<button class="btn secundario chico" type="button" data-wa="' + UI.esc(m.celular) + '" data-nombre="' + UI.esc(nombre) + '">💬 WhatsApp</button></div></article>';
+      '<div class="acciones"><button class="btn secundario chico" type="button" data-llamar="' + UI.esc(m.celular) + '">' + UI.ico('telefono', 16) + ' Llamar</button>' +
+      '<button class="btn secundario chico" type="button" data-wa="' + UI.esc(m.celular) + '" data-nombre="' + UI.esc(nombre) + '">' + UI.ico('chat', 16) + ' WhatsApp</button></div></article>';
   }
 
   global.addEventListener('online', function () { if (APP.sesion && UI.$('#mn-cuerpo') && !document.hidden) cargar(); });

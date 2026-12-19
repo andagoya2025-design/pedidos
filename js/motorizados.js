@@ -98,6 +98,23 @@
       return true;
     } };
   }
+  function errorEnCuadro(v, texto, campo) { return UI.errorEnCuadro(v, texto, campo); }
+  function cedulaValidaEc(c) {
+    c = String(c || '');
+    if (!/^\d{10}$/.test(c)) return false;
+    var prov = Number(c.slice(0, 2));
+    if (!((prov >= 1 && prov <= 24) || prov === 30) || Number(c.charAt(2)) >= 6) return false;
+    var s = 0; for (var i = 0; i < 9; i++) { var x = Number(c.charAt(i)) * (i % 2 === 0 ? 2 : 1); s += x > 9 ? x - 9 : x; }
+    return (10 - (s % 10)) % 10 === Number(c.charAt(9));
+  }
+  function malaCedula(c) {
+    var pais = String((APP.publico && APP.publico.pais_codigo) || '593');
+    c = String(c || '').replace(/\s/g, '');
+    if (!c) return 'Escriba la cédula.';
+    if (pais !== '593') return '';
+    if (!/^\d{10}$/.test(c)) return 'La cédula debe tener 10 números, sin letras ni guiones.';
+    return cedulaValidaEc(c) ? '' : 'La cédula no es válida: aunque tenga 10 números, el último se calcula con los anteriores. Revise cada dígito.';
+  }
   function limpiarExtra(d) {
     d.tarifa = d.tarifa === '' ? '' : UI.numero(d.tarifa);
     delete d['']; return d;
@@ -117,7 +134,7 @@
         (m.ultimo_punto ? '<div class="item-sub">Último punto: ' + UI.esc(UI.fechaHora(m.ultimo_punto.fecha)) + '</div>' : '') + '</div></div>' +
         '<div class="acciones">' +
         '<button class="btn secundario chico" type="button" data-wa="' + UI.esc(m.id) + '">💬 WhatsApp</button>' +
-        (u ? '<button class="btn chico" type="button" data-acceso="' + UI.esc(m.id) + '">📲 Enviar acceso</button>' : '') +
+        (u ? '<button class="btn chico" type="button" data-acceso="' + UI.esc(m.id) + '">' + UI.ico('chat', 16) + ' Enviar acceso</button>' : '') +
         (m.ultimo_punto ? '<a class="btn secundario chico" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + m.ultimo_punto.lat + ',' + m.ultimo_punto.lng + '">🗺️ Último punto</a>' : '') +
         '<button class="btn borde chico" type="button" data-editar="' + UI.esc(m.id) + '">Editar</button></div></div>';
     }).join('') + '</div>' : UI.vacio('🛵', 'Aún no hay motorizados. Toque «Nuevo motorizado»: en un solo paso se crea su ficha y su usuario.');
@@ -139,11 +156,11 @@
     });
   }
 
-  async function editar(m) {
+  async function editar(m, previo) {
     // Lista de usuarios al día: si el usuario se creó recién, igual aparece aquí.
     try { usuarios = ((await DATOS.pedir('usuariosListar', {})).usuarios || []).filter(function (u) { return u.rol === 'motorizado' && u.activo; }); } catch (e) { /* se usa la lista que ya había */ }
-    var nuevo = !m;
-    m = m || { id: '', nombre: '', cedula: '', celular: '', direccion: '', placa: '', foto_url: '', usuario_id: '', local_id: APP.local, activo: true };
+    var nuevo = !(m && m.id);
+    m = Object.assign({ id: '', nombre: '', cedula: '', celular: '', direccion: '', placa: '', foto_url: '', usuario_id: '', local_id: APP.local, activo: true }, m || {}, previo || {});
     var libres = usuarios.filter(function (u) { return u.id === m.usuario_id || !motos.some(function (x) { return x.usuario_id === u.id; }); });
     var enviar = null, estado = { cambios: false, avisado: false };
     fotoCambio = false;
@@ -166,8 +183,8 @@
       antesCerrar: function () { return cancelarConAviso(estado).antes(); },
       botones: [cancelarConAviso(estado), { texto: 'Guardar', valor: true, antes: function (v) {
         enviar = limpiarExtra(UI.leerFormulario(UI.$('#form-moto', v)));
-        var malo = !enviar.nombre ? 'Escriba el nombre.' : !enviar.cedula ? 'Escriba la cédula.' : UI.digitos(enviar.celular).length < 7 ? 'Escriba el celular.' : '';
-        if (malo) { UI.aviso(malo, 'error'); return false; }
+        var malo = !enviar.nombre ? ['Escriba el nombre.', 'nombre'] : malaCedula(enviar.cedula) ? [malaCedula(enviar.cedula), 'cedula'] : UI.digitos(enviar.celular).length < 7 ? ['Escriba el celular.', 'celular'] : null;
+        if (malo) { errorEnCuadro(v, malo[0], malo[1]); return false; }
         return true;
       } }]
     });
@@ -177,7 +194,11 @@
       await DATOS.pedir('motorizadoGuardar', enviar, { guardar: true });
       UI.aviso('Motorizado guardado.', 'ok');
       cargar();
-    } catch (err) { UI.error('No se guardó', err.message); }
+    } catch (err) {
+      // 3.1.86: lo escrito no se pierde: se avisa y se vuelve a abrir el cuadro con los mismos datos.
+      await UI.error('No se guardó', err.message);
+      return editar(m.id ? m : null, enviar);
+    }
   }
 
   /* 3.0: motorizado NUEVO en un solo paso (ficha + usuario + clave). */
@@ -185,7 +206,7 @@
     var p = String(nombre || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, '').trim().split(/\s+/);
     return ((p[0] || 'moto') + (p[1] ? '.' + p[1] : '')).slice(0, 20);
   }
-  async function nuevoTodo() {
+  async function nuevoTodo(previo) {
     var enviar = null, estado = { cambios: false, avisado: false };
     var ok = await UI.ventana({
       icono: '🛵', titulo: 'Nuevo motorizado', texto: 'Ficha y acceso a la app en un solo paso.', cerrable: false,
@@ -207,24 +228,31 @@
         u.addEventListener('input', function () { tocado = true; });
         n.addEventListener('input', function () { if (!tocado) u.value = sugerirUsuario(n.value); });
         k.value = String(Math.floor(100000 + Math.random() * 900000));
+        if (previo) Object.keys(previo).forEach(function (n) { var el = UI.$('[name=' + n + ']', v); if (el && el.type !== 'checkbox' && previo[n] !== undefined) el.value = previo[n]; });
         conectarFoto('', function () { estado.cambios = true; estado.avisado = false; })(v);
       },
       botones: [cancelarConAviso(estado), { texto: 'Crear motorizado', valor: true, antes: function (v) {
         enviar = limpiarExtra(UI.leerFormulario(UI.$('#form-moto-nuevo', v)));
-        var malo = !enviar.nombre ? 'Escriba el nombre.' : !/^\d{10}$/.test(enviar.cedula.replace(/\s/g, '')) ? 'La cédula debe tener 10 dígitos.' : UI.digitos(enviar.celular).length < 7 ? 'Escriba el celular.' : !enviar.usuario ? 'Escriba el usuario.' : enviar.clave.length < 6 ? 'La clave debe tener al menos 6 caracteres.' : '';
-        if (malo) { UI.aviso(malo, 'error'); return false; }
+        var malo = !enviar.nombre ? ['Escriba el nombre.', 'nombre'] : malaCedula(enviar.cedula) ? [malaCedula(enviar.cedula), 'cedula'] : UI.digitos(enviar.celular).length < 7 ? ['Escriba el celular.', 'celular'] : !enviar.usuario ? ['Escriba el usuario.', 'usuario'] : enviar.clave.length < 6 ? ['La clave debe tener al menos 6 caracteres.', 'clave'] : null;
+        if (malo) { errorEnCuadro(v, malo[0], malo[1]); return false; }
         return true;
       } }]
     });
     if (!ok) return;
+    var r;
     try {
-      var r = await DATOS.pedir('motorizadoCrearTodo', enviar, { guardar: true });
+      r = await DATOS.pedir('motorizadoCrearTodo', enviar, { guardar: true });
+    } catch (err) {
+      await UI.error('No se creó', err.message);
+      return nuevoTodo(enviar);
+    }
+    try {
       UI.aviso('Motorizado creado con su usuario.', 'ok');
       cargar();
       var m = (r.motorizados || []).filter(function (x) { return x.cedula === enviar.cedula.replace(/\s/g, ''); })[0];
       var mandar = await UI.confirmar('¿Enviarle su acceso por WhatsApp?', 'Se abre WhatsApp a su celular con el enlace, su usuario y su clave.', '📲 Enviar acceso');
       if (mandar) UI.compartirWhatsApp(UI.textoAcceso(enviar.nombre, enviar.usuario.toLowerCase(), enviar.clave, 'motorizado'), m ? m.celular : enviar.celular);
-    } catch (err) { UI.error('No se creó', err.message); }
+    } catch (err) { UI.error('Se creó, pero falló el aviso', err.message); }
   }
 
   /* =================== Mis entregas (motorizado) =================== */

@@ -1106,3 +1106,53 @@ body { word-spacing: .08em; font-kerning: normal; text-rendering: optimizeLegibi
 /* #70 botones de la fila del mismo alto */
 .mp-flecha-btn { min-height: 44px; }
 /* <<< 3.1.85 */
+
+/* >>> 3.1.86 premium: tarjetas, cuadros, botones y barra de avance (capa aditiva, solo estilo) */
+/* #93 barra de avance honesta (sale al guardar o si algo tarda; no llega a 100 % hasta confirmar) */
+.progreso-global { position: fixed; left: 50%; top: calc(10px + var(--arriba, 0px)); transform: translateX(-50%); z-index: 100001; display: flex; align-items: center; gap: 12px; min-width: 220px; max-width: calc(100vw - 24px); padding: 9px 16px; border-radius: 999px; background: #1F1B16; color: #fff; font-size: 13px; font-weight: 700; box-shadow: var(--sombra-fuerte); }
+.progreso-global[hidden] { display: none; }
+.progreso-global .pg-txt { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.progreso-global .pg-barra { flex: 1; min-width: 72px; height: 6px; border-radius: 99px; background: rgba(255,255,255,.22); overflow: hidden; }
+.progreso-global .pg-barra i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--acento); transition: width .18s linear; }
+.progreso-global.listo .pg-barra i { background: #4ADE80; }
+.progreso-global.error .pg-barra i { background: #F87171; }
+/* #84 el error se queda escrito dentro del cuadro */
+.form-error { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--error); background: color-mix(in srgb, var(--error) 10%, #fff); color: #8F1D1D; font-size: 14px; font-weight: 700; line-height: 1.35; }
+.form-error[hidden] { display: none; }
+/* #89 cuadros: pie de botones siempre visible, campos con borde claro, botones con forma */
+.ventana:not(.ventana-visor) > .acciones { position: sticky; bottom: calc(-1 * (20px + var(--abajo, 0px))); z-index: 2; margin: 12px 0 calc(-1 * (20px + var(--abajo, 0px))); padding: 12px 0 calc(14px + var(--abajo, 0px)); background: var(--superficie); box-shadow: 0 -12px 14px -12px rgba(31, 27, 22, .22); }
+@media (min-width: 600px) { .ventana:not(.ventana-visor) > .acciones { margin-bottom: -26px; bottom: -26px; } }
+.ventana .campo > label { font-weight: 700; font-size: 14px; margin-bottom: 6px; display: block; }
+.ventana .entrada, .ventana select.entrada { border: 1.5px solid color-mix(in srgb, var(--texto) 22%, var(--borde)); background: #fff; }
+.ventana .campo .ayuda { display: block; margin-top: 6px; font-size: 13px; color: var(--texto-2); }
+.ventana > .acciones .btn { min-height: 48px; border-radius: 14px; }
+.ventana > .acciones .btn.secundario { background: transparent; border: 1.5px solid var(--borde); color: var(--texto); }
+.ventana > .acciones .btn.borde { border-color: color-mix(in srgb, var(--acento) 55%, var(--borde)); color: var(--texto); }
+.ventana .ventana-x { position: absolute; top: 14px; right: 14px; float: none; margin: 0; }
+.ventana h2 { padding-right: 44px; }
+/* #90 #92 botones «Nuevo…» de tamaño normal (no barras a todo el ancho) y con el color de la marca */
+:is(#btn-nuevo-usuario, #btn-nuevo-plato, #btn-nueva-cat, #btn-nueva-zona, #btn-nuevo-cupon, #btn-nuevo-moto, #btn-nuevo-local, #btn-ejemplo) { flex: 0 0 auto !important; min-width: 0; padding: 0 20px; }
+.acciones:has(> :is(#btn-nuevo-usuario, #btn-nuevo-plato, #btn-nueva-cat, #btn-nueva-zona, #btn-nuevo-cupon, #btn-nuevo-moto, #btn-nuevo-local)) { align-items: center; }
+/* #90 tarjetas de Configuración parejas, activa en naranja de marca, subtítulo legible */
+.mip-premium-admin #contenido .elite-config-secciones .pestana { border: 1.5px solid var(--elite-line); background: #fff; min-height: 92px; }
+.mip-premium-admin #contenido .elite-config-secciones .pestana[aria-selected=true] { background: var(--premium-acento, var(--acento)); border-color: var(--premium-acento, var(--acento)); color: #fff; }
+.mip-premium-admin .elite-config-secciones small { font-size: 12.5px; color: var(--texto-2); }
+.mip-premium-admin .elite-config-secciones .pestana[aria-selected=true] small { color: rgba(255,255,255,.92); }
+.elite-config-icono .ico, #app .nav-btn .ico svg, .modulo-ico .ico { display: block; }
+.elite-config-icono { display: inline-grid; place-items: center; color: var(--elite-icon-fg, var(--acento)); }
+.pestana[aria-selected=true] .elite-config-icono { color: #fff; }
+/* #90 filas de usuarios: «Activo», «Enviar acceso» y «Editar» con forma de botón */
+.usuario-fila .etiqueta { min-height: 32px; padding: 0 12px; }
+.usuario-fila > .btn.chico { min-height: 40px; padding: 0 14px; border: 1.5px solid var(--borde); background: #fff; color: var(--texto); gap: 6px; }
+/* #92 chips de plato legibles y botón Editar en la paleta de la marca */
+.mip-premium-admin .elite-plato-etiquetas .etiqueta { font-size: 12px; padding: 4px 9px; background: var(--superficie-2); color: var(--texto); }
+.mip-premium-admin .elite-plato-etiquetas .etiqueta.ok { background: color-mix(in srgb, var(--exito) 16%, #fff); color: #1B6B3C; }
+.mip-premium-admin #mn-cuerpo .elite-platos .plato-admin > .btn { background: var(--premium-acento, var(--acento)); color: #fff; min-height: 44px; align-self: end; }
+.mip-premium-admin #mn-cuerpo .elite-platos { align-items: stretch; }
+/* #91 Monitoreo: rejilla en pantallas grandes y botones Llamar / WhatsApp juntos */
+@media (min-width: 900px) { #mn-cuerpo > .lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; } }
+#mn-cuerpo .monitor > .acciones { justify-content: flex-start; }
+#mn-cuerpo .monitor > .acciones .btn { flex: 0 1 auto; min-height: 44px; padding: 0 18px; gap: 8px; }
+/* #83 respeta movimiento reducido */
+@media (prefers-reduced-motion: reduce) { .progreso-global .pg-barra i { transition: none !important; } }
+/* <<< 3.1.86 */

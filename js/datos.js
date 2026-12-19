@@ -98,9 +98,50 @@
    * Devuelve data si ok; si no, lanza Error con mensaje claro y .codigo.
    */
   var operacionesActivas = 0;
+  /* 3.1.86 · Barra de avance honesta: sale al guardar (y al cargar si tarda); sube hasta 92 % y solo llega a 100 % cuando el servidor confirma. */
+  var AV = { n: 0, g: 0, ini: 0, guardando: false, mostrar: 0, tick: 0, ocultar: 0, el: null, visible: false };
+  function avEl() {
+    if (AV.el || !global.document || !global.document.body) return AV.el;
+    var e = global.document.createElement('div');
+    e.id = 'mip-progreso'; e.className = 'progreso-global'; e.hidden = true;
+    e.setAttribute('role', 'progressbar'); e.setAttribute('aria-valuemin', '0'); e.setAttribute('aria-valuemax', '100'); e.setAttribute('aria-live', 'polite');
+    e.innerHTML = '<span class="pg-txt"></span><span class="pg-barra"><i></i></span>';
+    global.document.body.appendChild(e); AV.el = e; return e;
+  }
+  function avPintar(pct, txt, estado) {
+    var e = avEl(); if (!e) return;
+    e.hidden = false; AV.visible = true;
+    e.className = 'progreso-global' + (estado ? ' ' + estado : '');
+    e.setAttribute('aria-valuenow', String(Math.round(pct)));
+    e.querySelector('.pg-txt').textContent = txt + ' ' + Math.round(pct) + ' %';
+    e.querySelector('i').style.width = Math.round(pct) + '%';
+  }
+  function avTick() {
+    var seg = (Date.now() - AV.ini) / 1000, pct = 92 * (1 - Math.exp(-seg / 2.2));
+    avPintar(Math.min(92, Math.max(6, pct)), AV.guardando ? 'Guardando…' : 'Cargando…');
+  }
+  function avInicio(guardar, silencioso) {
+    if (silencioso) return false;
+    if (!AV.visible && !AV.tick) { AV.ini = Date.now(); clearTimeout(AV.ocultar); }
+    AV.n++; if (guardar) { AV.g++; AV.guardando = true; }
+    if (!AV.visible && !AV.tick && (!AV.mostrar || guardar)) { // un guardado adelanta la aparición (250 ms) aunque ya hubiera una espera de carga
+      clearTimeout(AV.mostrar);
+      AV.mostrar = setTimeout(function () { AV.mostrar = 0; if (AV.n > 0 && !AV.tick) { avTick(); AV.tick = setInterval(avTick, 180); } }, guardar ? 250 : 1500);
+    } else if (guardar && AV.visible) avTick();
+    return true;
+  }
+  function avFin(ok, guardar) {
+    AV.n = Math.max(0, AV.n - 1); if (guardar) AV.g = Math.max(0, AV.g - 1);
+    if (guardar ? AV.g > 0 : (AV.g > 0 || AV.n > 0)) return; // termina el último guardado (o la última carga si no se guarda nada)
+    clearTimeout(AV.mostrar); AV.mostrar = 0; clearInterval(AV.tick); AV.tick = 0; if (AV.g === 0) AV.guardando = false;
+    if (!AV.visible) return;
+    if (ok) avPintar(100, 'Listo', 'listo'); else avPintar(100, 'No se pudo', 'error');
+    AV.ocultar = setTimeout(function () { if (AV.el) AV.el.hidden = true; AV.visible = false; }, ok ? 500 : 1600);
+  }
   async function pedir(accion, data, opciones) {
     operacionesActivas++;
-    try { return await pedirInterno(accion,data,opciones); } finally { operacionesActivas--; }
+    var op = opciones || {}, cuenta = avInicio(!!op.guardar, !!op.sinReintento), bien = false;
+    try { var r = await pedirInterno(accion,data,opciones); bien = true; return r; } finally { operacionesActivas--; if (cuenta) avFin(bien, !!op.guardar); }
   }
   async function pedirInterno(accion, data, opciones) {
     opciones = opciones || {};

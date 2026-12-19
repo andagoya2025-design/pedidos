@@ -143,10 +143,30 @@
     arriba: '<path d="m6 15 6-6 6 6"/>',
     cliente: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     campana: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
-    lupa: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>'
+    lupa: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+    /* 3.1.86: iconos de línea para el menú, el Inicio y Configuración */
+    casa: '<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10M10 20v-5h4v5"/>',
+    platos: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-2.5 5-2.5 8H17v10"/>',
+    dinero: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
+    antena: '<circle cx="12" cy="12" r="2"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.7 4.7a10.4 10.4 0 0 0 0 14.6M19.3 4.7a10.4 10.4 0 0 1 0 14.6"/>',
+    paquete: '<path d="M12 3 4 7v10l8 4 8-4V7z"/><path d="m4 7 8 4 8-4M12 11v10"/>',
+    barras: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    engranaje: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+    tienda: '<path d="M4 9 5.5 4h13L20 9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M5 12v8h14v-8"/>',
+    usuarios: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/>',
+    candado: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    llave: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>',
+    bitacora: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
+    compartir: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/>'
   };
   /* emojis que ya usaban las ventanas → mismo icono de línea (las demás ventanas quedan como estaban) */
-  var EMOJI_A_ICONO = { '🧾': 'recibo', '📝': 'recibo', '🔔': 'campana', '🔎': 'lupa', '🛵': 'moto', '↩': 'volver', '🗑': 'papelera', '📍': 'pin', '⛔': 'anular', '🏦': 'check', '📲': 'check', '⚠': 'alerta', '✅': 'check' };
+  var EMOJI_A_ICONO = { '🧾': 'recibo', '📝': 'recibo', '🔔': 'campana', '🔎': 'lupa', '🛵': 'moto', '↩': 'volver', '🗑': 'papelera', '📍': 'pin', '⛔': 'anular', '🏦': 'check', '📲': 'check', '⚠': 'alerta', '✅': 'check',
+    '🏠': 'casa', '🍔': 'platos', '💵': 'dinero', '📡': 'antena', '📦': 'paquete', '📊': 'barras', '⚙': 'engranaje', '🏍': 'moto', '👤': 'cliente', '🏪': 'tienda', '👥': 'usuarios', '🔒': 'candado', '🔑': 'llave', '📜': 'bitacora', '📤': 'compartir' };
+  /* 3.1.86: emoji -> icono de línea; si no hay equivalente se deja el texto como estaba. */
+  UI.icoEmoji = function (e, tam) {
+    var k = String(e || '').replace(/\uFE0F/g, '').trim();
+    return EMOJI_A_ICONO[k] ? UI.ico(EMOJI_A_ICONO[k], tam || 20) : UI.esc(e);
+  };
   UI.ico = function (nombre, tam) {
     var t = tam || 18;
     return '<svg class="ico" viewBox="0 0 24 24" width="' + t + '" height="' + t + '" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICONOS[nombre] || ICONOS.recibo) + '</svg>';

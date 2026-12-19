@@ -955,7 +955,7 @@
       '<div class="campo" style="margin-bottom:0"><label for="pe-notas">Nota para la cocina</label><textarea class="entrada" id="pe-notas" name="notas" maxlength="300" placeholder="Ej. sin ají"></textarea></div></details></div>' +
       '<div class="tarjeta"><div id="totales"></div>' +
       '<label class="casilla"><input type="checkbox" name="acepta_privacidad" id="pe-privacidad"' + (checkoutMem['acepta_privacidad'] ? ' checked' : '') + '> <span>Acepto que usen mi nombre, celular y dirección (y la foto de mi comprobante de pago, si la subo) solo para este pedido. <a href="privacidad.html" target="_blank" rel="noopener">Aviso de privacidad</a></span></label>' +
-      '<label class="casilla"><input type="checkbox" id="pe-politicas"' + (checkoutMem['acepta_politicas'] ? ' checked' : '') + '> <span>Leí <a href="#" id="ver-politicas">cómo funciona el pedido</a> (pago, entrega y cambios).</span></label>' +
+      '<label class="casilla"><input type="checkbox" id="pe-politicas"' + (checkoutMem['acepta_politicas'] ? ' checked' : '') + '> <span>Leí <a href="politicas.html" id="ver-politicas">cómo funciona el pedido</a> (pago, entrega y cambios).</span></label>' +
       '<label class="casilla"><input type="checkbox" name="acepta_promos"' + (checkoutMem['acepta_promos'] ? ' checked' : '') + '> <span>Quiero recibir promociones por WhatsApp (opcional).</span></label>' +
       '<button class="btn bloque btn-enviar" type="submit">Revisar pedido · <span id="total-boton"></span></button>' +
       '<p class="ayuda" style="text-align:center;margin-top:8px">Recibirás tu número de pedido al instante.</p></div>' +
@@ -1103,7 +1103,7 @@
     var direccion=datos.tipo_entrega==='domicilio'?(datos.cliente.direccion||'Ubicación seleccionada'):'';
     var html='<p>Último paso. Tu pedido aún no se ha enviado.</p><div class="ux-total-nuevo revision-total" data-revision-total><small>Total a pagar</small><strong>'+mon(q.total)+'</strong><small>Importe validado por el restaurante</small></div>'+
       (actualizado?'<div class="banda" role="status"><span>El restaurante actualizó el importe. Total anterior: '+mon(importeMostrado)+'. Revisa el nuevo total.</span></div>':'')+
-      '<h3>Tu selección · '+q.detalle.reduce(function(n,d){return n+Number(d.cantidad);},0)+' unidades</h3>'+lineas+
+      '<h3>Tu selección · '+(function(n){return n+(n===1?' unidad':' unidades');})(q.detalle.reduce(function(n,d){return n+Number(d.cantidad);},0))+'</h3>'+lineas+
       '<p class="ayuda">Los precios individuales de los extras se muestran según el menú; el subtotal de cada producto y el total provienen de la cotización.</p>'+
       '<section class="ux-comparacion-grupo"><h4>Detalle económico</h4>'+importe('Subtotal productos',q.subtotal)+
       (datos.tipo_entrega==='domicilio'||q.envio?importe('Envío',q.envio):'')+

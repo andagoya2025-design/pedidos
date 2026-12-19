@@ -304,10 +304,15 @@
       if (!est.datos) cuerpo().innerHTML = '<div class="banda error">⚠️ <span>' + UI.esc(r[0].reason.message) + '</span></div>';
       return;
     }
+    var firmaCarga = '';
+    try { firmaCarga = Math.floor(Date.now() / 60000) + '|' + JSON.stringify([r[0].value, r[1].status === 'fulfilled' ? r[1].value : null]); } catch (e) { firmaCarga = ''; }
     est.datos = r[0].value;
     est.motos = r[1].status === 'fulfilled' ? r[1].value.motorizados || [] : [];
     est.cargadoEn = Date.now();
     alertarRecibidos();
+    // 3.1.86: si nada cambió (ni los datos ni el minuto), no se redibuja: los botones no se mueven bajo el dedo.
+    if (automatico === true && firmaCarga && firmaCarga === est.firmaCarga) return r[1].status === 'fulfilled';
+    est.firmaCarga = firmaCarga;
     pintar();
     return r[1].status === 'fulfilled';
   }
@@ -465,7 +470,7 @@
     var detalle = abierto ? '<div class="mp-detalle">' +
       '<div class="mp-col"><div class="mp-tit">Lo que pidió</div>' +
         '<ul class="pedido-items">' + (p.detalle || []).map(function (d) { return '<li><b>' + d.cantidad + '×</b> ' + UI.esc(d.nombre) + (d.extras ? ' <span class="pedido-linea">(' + UI.esc(d.extras) + ')</span>' : '') + '</li>'; }).join('') + '</ul>' +
-        (p.propina ? '<div class="mp-dato"><span>Propina</span><b>' + UI.dinero(p.propina) + '</b></div>' : '') + (p.calificacion ? '<div class="mp-sub">' + '★'.repeat(p.calificacion) + '</div>' : '') +
+        (dom && Number(p.envio) > 0 ? '<div class="mp-dato"><span>Envío</span><b>' + UI.dinero(p.envio) + '</b></div>' : '') + (p.propina ? '<div class="mp-dato"><span>Propina</span><b>' + UI.dinero(p.propina) + '</b></div>' : '') + (p.calificacion ? '<div class="mp-sub">' + '★'.repeat(p.calificacion) + '</div>' : '') +
         (p.notas ? '<div class="banda" style="margin:8px 0 0;padding:8px 10px">📝 <span>' + UI.esc(p.notas) + '</span></div>' : '') +
         (dom ? '<div class="mp-dato"><span>Entrega</span><b>' + UI.esc(p.direccion || 'Ubicación por mapa') + (p.referencia ? ' · ' + UI.esc(p.referencia) : '') + '</b><small>' + UI.fuenteUbicacion(p) + '</small></div>' : '<div class="mp-dato"><span>Entrega</span><b>' + tipoTxt + '</b></div>') +
         (APP.local === 'TODOS' ? '<div class="mp-dato"><span>Local</span><b>' + UI.esc(APP.nombreLocal(p.local_id)) + '</b></div>' : '') +
@@ -476,13 +481,13 @@
           '<div class="mp-sub">' + (p.comprobante_subio ? 'Lo subió ' + UI.esc(p.comprobante_subio) : '') + (p.comprobante_subido ? ' · ' + UI.esc(UI.fechaHora(p.comprobante_subido)) : '') + (Number(p.comprobantes) > 1 ? ' · ' + p.comprobantes + ' fotos' : '') + (p.comprobante_ref ? '<br>Ref. <b>' + UI.esc(p.comprobante_ref) + '</b>' : '') + '</div>'
           : '<div class="mp-vacio">Aún sin comprobante</div>') + '</div>' : '') +
       '<div class="mp-col mp-acc">' +
-        (sinPago && preparaTrasVerificar() ? '<div class="pago-bloqueo' + (espera >= limitePago ? ' tarde' : '') + '">⛔ <span><b>No prepares nada hasta ver el dinero en tu cuenta.</b> Esperando ' + espera + ' min' + (espera >= limitePago ? ' · escríbele o llámalo' : '') + '.</span></div>' : '') +
+        (sinPago && preparaTrasVerificar() ? '<div class="pago-bloqueo' + (espera >= limitePago ? ' tarde' : '') + '">⛔ <span><b>No prepares nada hasta ver el dinero en tu cuenta.</b> Esperando ' + UI.duracion(espera) + (espera >= limitePago ? ' · escríbele o llámalo' : '') + '.</span></div>' : '') +
         (p.cambio_estado && p.cambio_resumen ? UI.compararTotalesCambio({ total_actual: p.total, total_estimado: p.cambio_resumen.total, adicional: p.cambio_resumen.delta }) : '') +
         '<div class="mp-botones">' + accionesDet + '</div></div></div>' : '';
     return '<article class="pedido fila-pedido est-f-' + UI.esc((UI.ESTADOS[p.estado] || {}).clase || '') + (tarde ? ' atrasado' : '') + (abierto ? ' abierta' : '') + '" data-fila="' + UI.esc(p.id) + '">' +
       '<div class="mp-resumen" role="button" tabindex="0" aria-expanded="' + abierto + '" aria-label="' + UI.esc(p.numero + ' · ' + p.cliente_nombre) + ': ' + (abierto ? 'cerrar' : 'ver') + ' detalle">' +
       '<div class="mp-c mp-estado">' + UI.chipEstado(p.estado) + '</div>' +
-      '<div class="mp-c mp-ped"><b class="pedido-num">' + UI.esc(p.numero) + '</b><span class="reloj' + (tarde ? ' tarde' : '') + '">' + UI.esc(UI.hora(p.creado)) + (cerradoP ? '' : ' · ' + min + ' min') + '</span><span class="mp-tipo">' + tipoTxt + '</span></div>' +
+      '<div class="mp-c mp-ped"><b class="pedido-num">' + UI.esc(p.numero) + '</b><span class="reloj' + (tarde ? ' tarde' : '') + '">' + UI.esc(UI.hora(p.creado)) + (cerradoP ? '' : ' · ' + UI.duracion(min)) + '</span><span class="mp-tipo">' + tipoTxt + '</span></div>' +
       '<div class="mp-c mp-cli"><b>' + UI.esc(p.cliente_nombre) + '</b><span>' + UI.esc(p.telefono) + '</span></div>' +
       '<div class="mp-c mp-pago">' + sellos.join('') + '</div>' +
       '<div class="mp-c mp-total pedido-total">' + UI.dinero(p.total) + '</div>' +
@@ -752,12 +757,15 @@
 
   async function asignar(boton, p) {
     var motos = est.motos.filter(function (m) { return m.activo !== false && (m.local_id === 'TODOS' || m.local_id === p.local_id); });
-    if (!motos.length) return UI.error('No hay motorizados', 'Registre motorizados activos para este local (dueño → Motorizados).');
+    if (!motos.length) {
+      var otros = est.motos.filter(function (m) { return m.activo !== false; }).length;
+      return UI.error('No hay motorizados en este local', otros ? 'Hay ' + otros + ' en otros locales. Para usarlos aquí, ábrelos en Motorizados y cambia su Local.' : 'Crea uno en Motorizados y asígnale este local.');
+    }
     var elegido = null;
     var ok = await UI.ventana({
       icono: '🛵', titulo: 'Asignar ' + p.numero,
       html: '<div class="opciones">' + motos.map(function (m) {
-        return '<label class="opcion"><input type="radio" name="moto" value="' + UI.esc(m.id) + '"' + (m.id === p.motorizado_id ? ' checked' : '') + '><span>' + UI.esc(m.nombre) + (m.placa ? ' <small style="color:var(--texto-2)">' + UI.esc(m.placa) + '</small>' : '') + '</span></label>';
+        return '<label class="opcion"><input type="radio" name="moto" value="' + UI.esc(m.id) + '"' + (m.id === p.motorizado_id || motos.length === 1 ? ' checked' : '') + '><span>' + UI.esc(m.nombre) + (m.placa ? ' <small style="color:var(--texto-2)">' + UI.esc(m.placa) + '</small>' : '') + '</span></label>';
       }).join('') + '</div>',
       botones: [{ texto: 'Cancelar', valor: false, clase: 'secundario' }, { texto: 'Asignar', valor: true, antes: function (v) {
         var r = UI.$('input[name=moto]:checked', v);

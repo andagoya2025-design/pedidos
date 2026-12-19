@@ -29,7 +29,7 @@
         '<button class="btn secundario chico" id="cfg-actualizar" type="button">↻ Actualizar</button></div>' +
         '<p class="subtitulo">Todo lo del negocio se cambia aquí; nada está fijo en el programa.</p>' +
         '<div class="pestanas elite-config-secciones" role="tablist">' + PESTANAS.map(function (p) {
-          return '<button class="pestana" role="tab" type="button" data-p="' + p[0] + '" aria-selected="' + (p[0] === pestanaActual) + '"><span class="elite-config-icono" aria-hidden="true">' + UI.esc(p[1].split(' ')[0]) + '</span><span class="elite-config-titulo">' + p[1].replace(/^\S+\s+/, '') + '</span><small>' + ({negocio:'Identidad y contacto',locales:'Sucursales y cobertura',usuarios:'Personal y roles',seguridad:'Accesos y claves',licencia:'Estado del servicio',bitacora:'Historial de actividad'}[p[0]] || '') + '</small></button>';
+          return '<button class="pestana" role="tab" type="button" data-p="' + p[0] + '" aria-selected="' + (p[0] === pestanaActual) + '"><span class="elite-config-icono" aria-hidden="true">' + UI.icoEmoji(p[1].split(' ')[0], 24) + '</span><span class="elite-config-titulo">' + p[1].replace(/^\S+\s+/, '') + '</span><small>' + ({negocio:'Identidad y contacto',locales:'Sucursales y cobertura',usuarios:'Personal y roles',seguridad:'Accesos y claves',licencia:'Estado del servicio',bitacora:'Historial de actividad'}[p[0]] || '') + '</small></button>';
         }).join('') + '</div><div id="cfg-cuerpo"></div>';
 
       UI.$('.pestanas', cont).addEventListener('click', function (e) {
@@ -285,7 +285,7 @@
           '<div class="item-sub">@' + UI.esc(u.usuario) + ' · ' + UI.esc(APP.nombreRol(u.rol)) + ' · ' + UI.esc(APP.nombreLocal(u.local_id)) + '</div>' +
           '<div class="item-sub">Último ingreso: ' + UI.esc(UI.fechaHora(u.ultimo_acceso)) + '</div></div>' +
           '<span class="etiqueta ' + (u.activo ? 'ok' : 'mal') + '">' + (u.activo ? 'Activo' : 'Inactivo') + '</span>' +
-          (u.activo ? '<button class="btn secundario chico" type="button" data-acceso="' + UI.esc(u.id) + '" aria-label="Enviar acceso por WhatsApp">📲</button>' : '') +
+          (u.activo ? '<button class="btn secundario chico" type="button" data-acceso="' + UI.esc(u.id) + '" aria-label="Enviar acceso por WhatsApp">' + UI.ico('chat', 16) + ' Enviar acceso</button>' : '') +
           '<button class="btn secundario chico" type="button" data-editar="' + UI.esc(u.id) + '">Editar</button></div>';
       }).join('') + '</div>';
 
@@ -303,9 +303,9 @@
     });
   }
 
-  async function editarUsuario(u) {
-    var nuevo = !u;
-    u = u || { id: '', usuario: '', nombre: '', rol: 'cajero', local_id: '', activo: true };
+  async function editarUsuario(u, previo) {
+    var nuevo = !(u && u.id);
+    u = Object.assign({ id: '', usuario: '', nombre: '', rol: 'cajero', local_id: '', activo: true }, u || {}, previo || {});
     var opcionesLocal = APP.locales.filter(function (l) { return l.activo || l.id === u.local_id; }).map(function (l) {
       return '<option value="' + UI.esc(l.id) + '"' + (l.id === u.local_id ? ' selected' : '') + '>' + UI.esc(l.nombre) + '</option>';
     }).join('');
@@ -317,13 +317,13 @@
         '<div class="campo"><label for="us-usuario">Usuario para ingresar</label><input class="entrada" id="us-usuario" name="usuario" value="' + UI.esc(u.usuario) + '" autocapitalize="none" spellcheck="false" maxlength="30"><span class="ayuda">3 a 30 letras o números, sin espacios. Ej. maria.norte</span></div>' +
         '<div class="fila-campos"><div class="campo"><label for="us-rol">Rol</label><select class="entrada" id="us-rol" name="rol">' +
         ['dueno', 'cajero', 'motorizado'].map(function (r) { return '<option value="' + r + '"' + (r === u.rol ? ' selected' : '') + '>' + APP.nombreRol(r) + '</option>'; }).join('') +
-        '</select></div><div class="campo" id="us-local-campo"><label for="us-local">Local</label><select class="entrada" id="us-local" name="local_id"><option value="">Elegir…</option>' + opcionesLocal + '</select></div></div>' +
+        '</select></div><div class="campo" id="us-local-campo"><label for="us-local">Local</label><select class="entrada" id="us-local" name="local_id"><option value="">Elegir…</option>' + opcionesLocal + '</select><span class="ayuda" id="us-local-ayuda" hidden>Es el local desde donde entra a su app. El local de su ficha se cambia en Motorizados.</span></div></div>' +
         '<div class="campo"><label for="us-celular">Celular (opcional)</label><input class="entrada" id="us-celular" name="celular" inputmode="tel" maxlength="20" value="' + UI.esc(u.celular || '') + '"><span class="ayuda">Sirve para enviarle su acceso directo por WhatsApp.</span></div>' + /* 3.1.70 celular */
         (nuevo ? '<div class="campo"><label for="us-clave">Clave inicial</label><input class="entrada" id="us-clave" name="clave" type="text" autocomplete="off" minlength="6"><span class="ayuda">Mínimo 6 caracteres. La persona puede cambiarla si el propietario lo autoriza en Seguridad.</span></div>' : '') +
         '<label class="interruptor"><input type="checkbox" name="activo"' + (u.activo ? ' checked' : '') + '> Usuario activo</label></form>',
       alAbrir: function (v) {
         var rol = UI.$('#us-rol', v), campoLocal = UI.$('#us-local-campo', v);
-        function ver() { campoLocal.hidden = rol.value === 'dueno'; }
+        function ver() { campoLocal.hidden = rol.value === 'dueno'; var ay = UI.$('#us-local-ayuda', v); if (ay) ay.hidden = rol.value !== 'motorizado'; }
         rol.addEventListener('change', ver); ver();
       },
       botones: [
@@ -332,10 +332,10 @@
         { texto: 'Guardar', valor: 'guardar', antes: function (v) {
           datos = UI.leerFormulario(UI.$('#form-usuario', v));
           datos.usuario = datos.usuario.toLowerCase().replace(/\s+/g, ''); // «motorizado 1» -> «motorizado1»
-          if (datos.celular && UI.digitos(datos.celular).length < 7) { UI.aviso('Escriba un celular válido o déjelo vacío.', 'error'); return false; } /* 3.1.70 celular */
+          if (datos.celular && UI.digitos(datos.celular).length < 7) { UI.errorEnCuadro(v, 'Escriba un celular válido o déjelo vacío.', 'celular'); return false; } /* 3.1.70 celular */
           var malo = !datos.nombre ? 'Escriba el nombre.' : !/^[a-z0-9._-]{3,30}$/.test(datos.usuario) ? 'Usuario no válido: 3 a 30 letras o números, sin espacios.' :
             (datos.rol !== 'dueno' && !datos.local_id) ? 'Elija el local.' : (nuevo && (datos.clave || '').length < 6) ? 'La clave debe tener al menos 6 caracteres.' : '';
-          if (malo) { UI.aviso(malo, 'error'); return false; }
+          if (malo) { UI.errorEnCuadro(v, malo, !datos.nombre ? 'nombre' : /^[a-z0-9._-]{3,30}$/.test(datos.usuario) ? (datos.rol !== 'dueno' && !datos.local_id ? 'local_id' : 'clave') : 'usuario'); return false; }
           return true;
         } }
       ])
@@ -350,7 +350,9 @@
       pintarUsuarios(false);
       if (nuevo && datos.activo !== false) ofrecerAcceso(datos, datos.clave);
     } catch (err) {
-      UI.error('No se guardó el usuario', err.message);
+      // 3.1.86: lo escrito no se pierde: se avisa y se vuelve a abrir el cuadro con los mismos datos.
+      await UI.error('No se guardó el usuario', err.message);
+      return editarUsuario(u.id ? u : null, datos);
     }
   }
 

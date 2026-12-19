@@ -61,6 +61,24 @@
     return isNaN(a) ? 0 : Math.max(0, Math.round((b - a) / 60000));
   };
 
+  /* 3.1.86: el error se queda escrito dentro del cuadro (no desaparece como un aviso) y lleva al campo. */
+  UI.errorEnCuadro = function (v, texto, campo) {
+    var f = UI.$('form', v); if (!f) return UI.aviso(texto, 'error');
+    var e = UI.$('.form-error', f);
+    if (!e) { e = document.createElement('div'); e.className = 'form-error'; e.setAttribute('role', 'alert'); f.insertBefore(e, f.firstChild); }
+    e.textContent = texto; e.hidden = false;
+    var c = campo && UI.$('[name=' + campo + ']', f); if (c) { try { c.focus(); } catch (x) { /* sin foco */ } }
+    if (e.scrollIntoView) { try { e.scrollIntoView({ block: 'nearest' }); } catch (x2) { /* sin scroll */ } }
+  };
+
+  /* 3.1.86: minutos legibles: «45 min», «3 h 10 min», «28 h». */
+  UI.duracion = function (min) {
+    min = Math.max(0, Math.round(Number(min) || 0));
+    if (min < 120) return min + ' min';
+    var h = Math.floor(min / 60), m = min % 60;
+    return h >= 24 || !m ? h + ' h' : h + ' h ' + m + ' min';
+  };
+
   /* Hoy (aaaa-mm-dd) en la zona del negocio. */
   UI.hoy = function () {
     try { return new Intl.DateTimeFormat('en-CA', { timeZone: UI.zona, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); }
