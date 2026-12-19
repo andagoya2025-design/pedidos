@@ -463,7 +463,7 @@
       accionesDet += '<button class="btn borde chico" type="button" data-accion="mas" data-id="' + UI.esc(p.id) + '" aria-haspopup="dialog">' + UI.ico('puntos') + ' Más opciones</button>';
     }
     var detalle = abierto ? '<div class="mp-detalle">' +
-      '<div class="mp-col"><div class="mp-tit">LO QUE PIDIÓ</div>' +
+      '<div class="mp-col"><div class="mp-tit">Lo que pidió</div>' +
         '<ul class="pedido-items">' + (p.detalle || []).map(function (d) { return '<li><b>' + d.cantidad + '×</b> ' + UI.esc(d.nombre) + (d.extras ? ' <span class="pedido-linea">(' + UI.esc(d.extras) + ')</span>' : '') + '</li>'; }).join('') + '</ul>' +
         (p.propina ? '<div class="mp-dato"><span>Propina</span><b>' + UI.dinero(p.propina) + '</b></div>' : '') + (p.calificacion ? '<div class="mp-sub">' + '★'.repeat(p.calificacion) + '</div>' : '') +
         (p.notas ? '<div class="banda" style="margin:8px 0 0;padding:8px 10px">📝 <span>' + UI.esc(p.notas) + '</span></div>' : '') +
