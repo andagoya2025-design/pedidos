@@ -1099,4 +1099,10 @@ body { word-spacing: .08em; font-kerning: normal; text-rendering: optimizeLegibi
 .mp-sello.neutro { background: transparent; padding-left: 0; padding-right: 4px; color: var(--texto-2); font-weight: 600; }
 .privacidad .tarjeta a:not(.btn) { color: var(--primario, #C2410C); font-weight: 600; }
 .pedir-pie small { font-size: 12.5px; }
+/* #67 chips de pago alineados a la izquierda, justo debajo del título «Pago» (antes la columna los centraba) */
+@media (min-width: 1100px) { .mp-pago { flex-wrap: nowrap; align-content: flex-start; align-items: flex-start; } }
+/* #68 letras del detalle sin separación exagerada */
+.mp-tit { letter-spacing: .01em; word-spacing: .04em; font-weight: 700; }
+/* #70 botones de la fila del mismo alto */
+.mp-flecha-btn { min-height: 44px; }
 /* <<< 3.1.85 */
