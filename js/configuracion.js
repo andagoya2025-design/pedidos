@@ -120,7 +120,7 @@
       '<form id="form-negocio" class="rejilla" autocomplete="off">' +
       '<div class="tarjeta"><h3 style="margin-top:0">Marca</h3>' +
       campo('negocio_nombre', 'Nombre del negocio', c.negocio_nombre) +
-      '<div class="campo"><label for="cf-logo-archivo">Logo</label><div class="item" style="padding:8px"><div class="miniatura" id="cf-logo-prev">' + (c.logo_url ? '<img src="' + UI.esc(c.logo_url) + '" alt="" referrerpolicy="no-referrer">' : '🏷️') + '</div>' +
+      '<div class="campo"><label for="cf-logo-archivo">Logo</label><div class="item" style="padding:8px"><div class="miniatura" id="cf-logo-prev">' + (c.logo_url ? '<img src="' + UI.esc(c.logo_url) + '" alt="" referrerpolicy="no-referrer">' : UI.ico('imagen', 26)) + '</div>' +
       '<div class="item-cuerpo"><input class="entrada" id="cf-logo-archivo" type="file" accept="image/*"><span class="ayuda">Desde el teléfono o la computadora. Sale en la app, en el menú de los clientes y en los códigos QR.</span></div></div></div>' +
       campo('logo_url', 'O enlace del logo', c.logo_url, { ph: 'https://…', ayuda: 'Imagen de Google Drive compartida o cualquier enlace público.' }) +
       '<div class="fila-campos">' + campoColor('color_primario', 'Color principal', c.color_primario) + campoColor('color_acento', 'Color de acento', c.color_acento) + '</div>' +

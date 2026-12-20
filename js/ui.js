@@ -117,6 +117,7 @@
 
   /* 3.1.82 · UN SOLO ESTILO DE ICONOS (línea, hereda el color). Reemplaza emojis sueltos en el panel y en las ventanas. */
   var ICONOS = {
+    imagen: '<rect x="3" y="4" width="18" height="16" rx="2.500"/><circle cx="9" cy="10" r="1.800"/><path d="m21 16-5-5L6 20"/>',
     banco: '<path d="M3 10 12 4l9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
     numeros: '<path d="M9 4 7 20M17 4l-2 16M4 9h16M3.5 15h16"/>',
     clip: '<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L14 7"/>',
