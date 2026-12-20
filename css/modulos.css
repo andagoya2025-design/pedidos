@@ -1163,3 +1163,29 @@ body { word-spacing: .08em; font-kerning: normal; text-rendering: optimizeLegibi
 span.ico-e{display:inline-flex!important;flex:0 0 auto!important;width:auto;min-width:0;font-weight:inherit}
 button .ico-e,.btn .ico-e,a.btn .ico-e{margin-inline:0 .3em}
 /* <<< 3.1.87 */
+
+/* >>> 3.1.88 cliente premium: locales como tarjetas, menú más limpio (solo presentación) */
+.locales-cab { max-width: 860px; margin: 8px auto 14px; }
+.locales-cab h2 { margin: 0 0 4px; font-size: clamp(22px, 5.5vw, 28px); line-height: 1.2; letter-spacing: -.01em; }
+.locales-cab p { margin: 0; color: var(--texto-2); font-size: 14px; line-height: 1.5; }
+.locales-lista { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); max-width: 860px; margin: 0 auto; }
+@media (min-width: 760px) { .locales-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.local-card { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 14px 16px; text-align: left; cursor: pointer; border-radius: 16px; font: inherit; color: inherit; }
+.local-card .item-cuerpo { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.local-card .item-titulo { font-size: 16px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.local-card .item-sub { font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.local-ico { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: var(--acento-suave); color: var(--acento); }
+.local-ico svg { width: 22px; height: 22px; }
+.local-flecha { flex: 0 0 auto; color: var(--texto-2); display: inline-flex; }
+.local-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-size: 13px; color: var(--texto-2); }
+.local-estado { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.local-estado::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.local-estado.abierto { color: #1f6b33; }
+.local-estado.cerrado, .local-estado.pausa { color: var(--texto-2); }
+.local-card:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+.platos .plato { border-radius: 16px; }
+.platos .plato-info h3 { font-size: 16px; line-height: 1.3; }
+.platos .precio { font-size: 18px; }
+.pestana { min-height: 40px; }
+.pedir-pie small { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+/* <<< 3.1.88 */

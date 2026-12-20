@@ -192,6 +192,9 @@
     }
     var c = cfg();
     if (c.zona_horaria) UI.zona = c.zona_horaria;
+    /* >>> 3.1.88 versión del script junto a la de la pantalla (ya viene en cada respuesta: sin llamadas nuevas) */
+    try { var vp = document.getElementById('pwa-version'); if (vp && M && M.version && vp.textContent.indexOf('Script') < 0) vp.textContent += ' · Script ' + String(M.version).slice(0, 12); } catch (e) { /* solo informativo */ }
+    /* <<< 3.1.88 */
     UI.aplicarMarca(c);
     $('#pedir-bienvenida').innerHTML = UI.esc(c.mensaje_bienvenida || '') + '<br>' + chipHorario();
     if (c.licencia && c.licencia.estado !== 'activa') {
@@ -252,12 +255,19 @@
   /* ---------------- Elegir local ---------------- */
   function pintarLocales() {
     $('#barra-pedido').hidden = true;
-    cuerpo().innerHTML = '<h2 style="margin:6px 0 12px">¿De qué local pides?</h2><div class="lista">' +
+    /* >>> 3.1.88 locales como tarjetas: dirección, tiempo aproximado y estado (solo presentación; mismo data-local) */
+    var rangoLocal = rangoMinutos(0, 0), tiempoLocal = rangoLocal[0] + ' a ' + rangoLocal[1] + ' min aprox.';
+    cuerpo().innerHTML = '<div class="locales-cab"><h2>¿De qué local pides?</h2><p>Elige el más cercano. El tiempo es aproximado.</p></div><div class="lista locales-lista">' +
       localesConMenu().map(function (l) {
-        return '<button class="item" type="button" data-local="' + UI.esc(l.id) + '" style="text-align:left;cursor:pointer;width:100%">' +
-          '<div class="avatar" aria-hidden="true">📍</div><div class="item-cuerpo"><div class="item-titulo">' + UI.esc(l.nombre) + '</div>' +
-          '<div class="item-sub">' + UI.esc(l.direccion || '') + '</div></div><span aria-hidden="true">›</span></button>';
+        var estado = l.pausado ? ['Pausado', 'pausa'] : (abierto() ? ['Abierto', 'abierto'] : ['Cerrado', 'cerrado']);
+        return '<button class="item local-card" type="button" data-local="' + UI.esc(l.id) + '">' +
+          '<span class="local-ico" aria-hidden="true">' + UI.ico('mapa', 22) + '</span>' +
+          '<span class="item-cuerpo"><span class="item-titulo">' + UI.esc(l.nombre) + '</span>' +
+          (l.direccion ? '<span class="item-sub">' + UI.esc(l.direccion) + '</span>' : '') +
+          '<span class="local-meta"><span class="local-estado ' + estado[1] + '">' + estado[0] + '</span>' + (estado[1] === 'abierto' ? '<span>' + tiempoLocal + '</span>' : '') + '</span></span>' +
+          '<span class="local-flecha" aria-hidden="true">' + UI.ico('flecha', 18) + '</span></button>';
       }).join('') + '</div>';
+    /* <<< 3.1.88 */
     UI.$$('[data-local]', cuerpo()).forEach(function (b) {
       b.addEventListener('click', function () { cambiarLocal(b.getAttribute('data-local')); });
     });
