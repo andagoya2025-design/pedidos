@@ -61,6 +61,9 @@ jobs:
       - name: Lote premium 3.1.86 (barra de avance, cuadros con pie fijo, iconos de línea)
         run: node tests/navegador-premium-3186.cjs
 
+      - name: Lote 3.1.87 (iconos de línea en cliente, motorizado y caja)
+        run: node tests/navegador-iconos-3187.cjs
+
       - name: Mejoras 3.1.81 (sugeridos, plegado, visor, panel)
         run: node tests/navegador-mejoras-3181.cjs
       - name: Premium 3.1.82 (detalle, menú agrupado, visor, ventanas)

@@ -1156,3 +1156,10 @@ body { word-spacing: .08em; font-kerning: normal; text-rendering: optimizeLegibi
 /* #83 respeta movimiento reducido */
 @media (prefers-reduced-motion: reduce) { .progreso-global .pg-barra i { transition: none !important; } }
 /* <<< 3.1.86 */
+
+/* >>> 3.1.87 premium cliente, motorizado y caja */
+.ico-e{display:inline-flex;align-items:center;justify-content:center;vertical-align:-.2em;line-height:1;margin-inline:0 .15em}
+.ico-e .ico{width:min(1.15em,22px);height:min(1.15em,22px);flex:none}
+span.ico-e{display:inline-flex!important;flex:0 0 auto!important;width:auto;min-width:0;font-weight:inherit}
+button .ico-e,.btn .ico-e,a.btn .ico-e{margin-inline:0 .3em}
+/* <<< 3.1.87 */

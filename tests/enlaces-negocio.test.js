@@ -85,6 +85,6 @@ test('arreglos de la prueba: ejemplo que tarda sin error falso y «Entrando…»
 });
 
 test('3.1.78: versión y caché nuevas', () => {
-  assert.ok(read('js/config.js').includes("versionPantalla: '3.1.86',"));
-  assert.ok(read('sw.js').includes("var VERSION = 'app-3.1.101-premium';"));
+  assert.ok(read('js/config.js').includes("versionPantalla: '3.1.87',"));
+  assert.ok(read('sw.js').includes("var VERSION = 'app-3.1.102-premium';"));
 });
