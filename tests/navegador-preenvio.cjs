@@ -39,8 +39,13 @@ async function run(engine,device,label,url){
  assert.match(await cart.innerText(),/Carrito \(6\)/);
  await page.locator('[data-cat="c0"]').click();
  await page.locator('[data-agregar="personal"]').click();
- await page.locator('.ventana [data-extra-q="0"]').fill('2');
- await page.locator('.ventana #q-num').fill('2');
+ /* 3.1.91: en WebKit, escribir en el campo del extra a veces no se registra a la primera; se reintenta hasta 3 veces y al final el precio sigue debiendo ser 12,00 */
+ for(let intento=0;intento<3;intento++){
+  await page.locator('.ventana [data-extra-q="0"]').fill('2');
+  await page.locator('.ventana #q-num').fill('2');
+  const bien=await page.waitForFunction(()=>/12[,.]00/.test((document.querySelector('#q-precio')||{}).innerText||''),null,{timeout:2500}).then(()=>true,()=>false);
+  if(bien)break;
+ }
  assert.match(await page.locator('#q-precio').innerText(),/12[,.]00/);
  await page.getByRole('button',{name:'Agregar al pedido',exact:true}).click();
  assert.match(await cart.innerText(),/Carrito \(8\)/);
