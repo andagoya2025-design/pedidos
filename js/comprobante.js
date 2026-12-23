@@ -127,7 +127,7 @@
       '<label class="cmp-drop" data-cmp-drop><input type="file" accept="image/*,application/pdf" data-cmp-file aria-label="Elegir la foto del comprobante"><span data-cmp-info></span></label>' +
       '<div data-cmp-aviso-caja></div>' +
       '<div class="cmp-priv">🔒 Solo el restaurante la ve. Puedes tapar tu número de cuenta; deja visibles el monto y la fecha.</div>' +
-      '<input class="cmp-ref" type="text" inputmode="numeric" maxlength="40" placeholder="Número de transacción (opcional)" data-cmp-ref value="' + esc(e.ref || '') + '" aria-label="Número de transacción, opcional">' +
+      '<input class="cmp-ref" type="text" inputmode="numeric" maxlength="40" placeholder="N.º de transacción (opcional)" data-cmp-ref value="' + esc(e.ref || '') + '" aria-label="Número de transacción, opcional">' +
       '<button type="button" class="cmp-enviar" data-cmp-enviar disabled>Enviar comprobante</button>' +
       '<div data-cmp-msg></div></div>';
   }

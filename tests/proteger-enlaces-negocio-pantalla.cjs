@@ -69,7 +69,7 @@ const BLOQUES={
 module.exports.NUEVOS=[];
 module.exports.BLOQUES=BLOQUES;
 module.exports.revertir=function(archivo,contenido){
- contenido=require('./proteger-mejoras-3189-pantalla.cjs').revertir(archivo,contenido); // 3.1.89, 3.1.88, 3.1.87, 3.1.86, 3.1.85, 3.1.84, 3.1.83, 3.1.82 y 3.1.81: primero el lote premium y las mejoras; la cadena sigue con 3.1.80 y 3.1.79
+ contenido=require('./proteger-mejoras-3190-pantalla.cjs').revertir(archivo,contenido); // 3.1.90, 3.1.89, 3.1.88, 3.1.87, 3.1.86, 3.1.85, 3.1.84, 3.1.83, 3.1.82 y 3.1.81: primero el lote premium y las mejoras; la cadena sigue con 3.1.80 y 3.1.79
  if(!BLOQUES[archivo])return contenido;
  let t=Buffer.isBuffer(contenido)?contenido.toString('utf8'):contenido;
  for(const [nuevo,viejo] of BLOQUES[archivo]){assert.equal(t.split(nuevo).length-1,1,archivo+': bloque 3.1.78 esperado una sola vez');t=t.replace(nuevo,()=>viejo);}

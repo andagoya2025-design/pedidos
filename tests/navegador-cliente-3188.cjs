@@ -48,7 +48,7 @@ try{for(const w of [360,430,1280]){
  assert.equal(r.recorte,false,'texto recortado '+w);assert.equal(r.fuera,false,'tarjeta fuera de pantalla '+w);assert.equal(r.desborde,false,'desborde horizontal '+w);
  assert.ok(r.ico,'iconos de línea en la tarjeta '+w);
  assert.ok(/Local ficticio uno/.test(r.texto)&&/Avenida Ficticia/.test(r.texto)&&/Abierto/.test(r.texto)&&/min aprox\./.test(r.texto),'tarjeta con nombre, dirección, estado y tiempo '+w);
- assert.ok(r.pie.includes('Versión 3.1.89')&&r.pie.includes('Script 3.1.48'),'pie con versión de pantalla y de script: '+r.pie);
+ assert.ok(r.pie.includes('Versión 3.1.90')&&r.pie.includes('Script 3.1.48'),'pie con versión de pantalla y de script: '+r.pie);
  await page.locator('[data-local="L2"]').click();await page.locator('[data-agregar="p0"]').waitFor({timeout:8000});
  const m=await page.evaluate(()=>({desborde:document.documentElement.scrollWidth>window.innerWidth+1}));assert.equal(m.desborde,false,'menú con desborde '+w);
  assert.deepEqual(errs,[],'errores de página '+w);await ctx.close();console.log('PASS cliente premium '+w);}

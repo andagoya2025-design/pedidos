@@ -84,6 +84,7 @@
     var json;
     try { json = await resp.json(); } catch (e) { throw ErrorApp('Respuesta no válida del servidor.', 'RESPUESTA'); }
     if (typeof json.version_num === 'number') scriptViejo = json.version_num < cfg.versionScriptMinima;
+    if (json.version) { try { global.__scriptVersion = String(json.version); } catch (e) { /* solo informativo */ } } /* 3.1.90 */
     /* >>> 3.1.79 versión del script para la línea «Pantalla · Cloud» */
     if (typeof json.version_num === 'number' && typeof window !== 'undefined' && window.APP && (window.APP.nube || {}).num !== json.version_num) {
       window.APP.nube = { num: json.version_num, version: String(json.version || '') };

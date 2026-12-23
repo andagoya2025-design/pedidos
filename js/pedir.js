@@ -184,16 +184,21 @@
     UI.tema();
     if (!global.APP_CONFIG.configurada && global.APP_CONFIG.origenNegocio === 'falta-enlace') return bloqueo('Abre el enlace del negocio', 'Para pedir, abre el enlace o el código QR del restaurante. Después queda guardado en este teléfono.'); /* 3.1.75 */
     if (!global.APP_CONFIG.configurada) return bloqueo('Muy pronto', 'Este negocio aún está preparando sus pedidos en línea.');
+    /* >>> 3.1.90 menú al instante: si hay un menú guardado reciente se pinta ya y se actualiza detrás (el precio final siempre lo fija el servidor) */
+    var menuDeCache = leerMenuCache();
+    if (menuDeCache) M = menuDeCache;
+    /* <<< 3.1.90 */
     try {
-      M = await DATOS.pedir('menuPublico', {});
+      if (!menuDeCache) M = await DATOS.pedir('menuPublico', {});
     } catch (err) {
       pintarSeguimiento(false).catch(function(){});
       return bloqueo('No pudimos cargar el menú', err.message + ' Toque para intentar de nuevo.', true);
     }
+    if (!menuDeCache && M && M.platos) guardarMenuCache(M);
     var c = cfg();
     if (c.zona_horaria) UI.zona = c.zona_horaria;
     /* >>> 3.1.88 versión del script junto a la de la pantalla (ya viene en cada respuesta: sin llamadas nuevas) */
-    try { var vp = document.getElementById('pwa-version'); if (vp && M && M.version && vp.textContent.indexOf('Script') < 0) vp.textContent += ' · Script ' + String(M.version).slice(0, 12); } catch (e) { /* solo informativo */ }
+    pintarVersionScript();
     /* <<< 3.1.88 */
     UI.aplicarMarca(c);
     $('#pedir-bienvenida').innerHTML = UI.esc(c.mensaje_bienvenida || '') + '<br>' + chipHorario();
@@ -222,7 +227,41 @@
       traerMisPedidos(cc).then(function () { pintarSeguimiento(true); });
     } else pintarSeguimiento();
     if (localId) pintarMenu(); else pintarLocales();
+    if (menuDeCache) revalidarMenu(menuDeCache);
   }
+
+  /* >>> 3.1.90 menú guardado en el teléfono (solo datos públicos del menú, máximo 12 h) */
+  function claveMenuCache() { return 'mp-menu-1' + ((global.APP_CONFIG && global.APP_CONFIG.memoria) || ''); }
+  function leerMenuCache() {
+    try {
+      var r = JSON.parse(global.localStorage.getItem(claveMenuCache()) || 'null');
+      if (r && r.m && r.m.platos && r.m.config && Date.now() - r.t < 12 * 3600 * 1000) return r.m;
+    } catch (e) { /* sin almacenamiento: se pide al servidor */ }
+    return null;
+  }
+  function guardarMenuCache(m) { try { global.localStorage.setItem(claveMenuCache(), JSON.stringify({ t: Date.now(), m: m })); } catch (e) { /* lleno o bloqueado */ } }
+  function pintarVersionScript() {
+    try {
+      var v = (M && M.version) || global.__scriptVersion || '';
+      var vp = document.getElementById('pwa-version');
+      if (vp && v && vp.textContent.indexOf('Script') < 0) vp.textContent += ' · Script ' + String(v).slice(0, 12);
+    } catch (e) { /* solo informativo */ }
+  }
+  async function revalidarMenu(anterior) {
+    try {
+      var fresco = await DATOS.pedir('menuPublico', {}, { sinReintento: true });
+      if (!fresco || !fresco.platos) return;
+      guardarMenuCache(fresco);
+      pintarVersionScript();
+      if (JSON.stringify(fresco) === JSON.stringify(anterior)) return;
+      M = fresco;
+      var cc = cfg();
+      if ((cc.licencia && cc.licencia.estado !== 'activa') || !localesConMenu().length) { global.location.reload(); return; }
+      marcarAgotados();
+      if (!document.querySelector('.velo') && paso === 1 && localId) pintarMenu();
+    } catch (e) { /* se queda con el menú guardado; al enviar el servidor valida todo */ }
+  }
+  /* <<< 3.1.90 */
 
   function bloqueo(titulo, texto, reintentar, whatsapp) {
     cuerpo().innerHTML = '<div class="tarjeta" style="text-align:center;margin-top:10px"><div style="font-size:44px">🍽️</div>' +
@@ -1340,7 +1379,7 @@
     $('#barra-pedido').hidden = true;
     paso = 4;
     var qrPedido = UI.qrUrl(UI.enlaceApp() + '#pedidos?ver=' + encodeURIComponent(p.numero), 360);
-    cuerpo().innerHTML = '<div class="tarjeta exito-grande" data-exito-vigente style="margin-top:6px"><div class="ico confeti">🎉</div>' +
+    cuerpo().innerHTML = '<div class="tarjeta exito-grande" data-exito-vigente style="margin-top:6px"><div class="ico confeti exito-sello">' + UI.ico('check', 34) + '</div>' +
       '<h2 style="margin:4px 0">¡Pedido enviado al restaurante!</h2><p class="subtitulo" style="margin-bottom:6px">Tu número es</p>' +
       '<div class="numero-pedido">' + UI.esc(p.numero) + '</div>' +
       '<p style="margin:8px 0 0">Total: <b>' + UI.dinero(p.total) + '</b>' + (p.descuento ? ' · Descuento ' + UI.dinero(p.descuento) : '') + (p.premio ? ' · 🎁 Premio ' + UI.dinero(p.premio) : '') + '</p>' +

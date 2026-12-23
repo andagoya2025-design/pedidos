@@ -69,6 +69,8 @@ jobs:
 
       - name: Lote 3.1.89 (pedido enviado, carrito y ubicación más ordenados)
         run: node tests/navegador-exito-3189.cjs
+      - name: Lote 3.1.90 (menú guardado, versión del script y sello de éxito)
+        run: node tests/navegador-menu-3190.cjs
 
       - name: Mejoras 3.1.81 (sugeridos, plegado, visor, panel)
         run: node tests/navegador-mejoras-3181.cjs

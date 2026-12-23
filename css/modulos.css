@@ -1208,3 +1208,9 @@ button .ico-e,.btn .ico-e,a.btn .ico-e{margin-inline:0 .3em}
 }
 .preenvio-linea { border-radius: 14px; }
 /* <<< 3.1.89 */
+
+/* >>> 3.1.90 sello de «pedido enviado» (icono en lugar de emoji) <<< */
+.exito-grande .exito-sello { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 6px; border-radius: 50%; background: #e7f5ec; color: #1f7a45; font-size: 0; }
+.exito-grande .exito-sello svg { width: 34px; height: 34px; }
+.cmp-ref::placeholder { text-overflow: ellipsis; }
+/* <<< 3.1.90 */
