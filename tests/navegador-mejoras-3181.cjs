@@ -88,7 +88,9 @@ async function recorrer(w,h,url){
  const cot=await page.evaluate(()=>JSON.stringify(window.__cot.items.map(i=>[i.plato_id,i.cantidad])));
  assert.equal(cot,JSON.stringify([['p0',1],['p1',2],['p2',1]]),'el pedido lleva exactamente lo elegido (1 almuerzo, 2 jugos, 1 cola)');
  const ex=page.locator('[data-exito-vigente]'),tx=await ex.innerText();
- assert.equal((tx.match(/📷/g)||[]).length,1,'una sola cámara en la pantalla de la foto');
+ /* 3.1.91: la cámara ahora es un icono de línea (sin emoji); sigue habiendo una sola indicación de foto */
+ assert.equal((tx.match(/📷/g)||[]).length,0,'sin emoji de cámara');
+ assert.equal((tx.match(/Toma una foto o elige el archivo/g)||[]).length,1,'una sola indicación de la foto');
  assert.equal((tx.match(/Sube tu comprobante/g)||[]).length,0,'sin título repetido «Sube tu comprobante»');
  assert.equal((tx.match(/WhatsApp/g)||[]).length<=1,true,'WhatsApp no se repite');
  assert.match(tx,/Puedes tapar tu número de cuenta/);assert.doesNotMatch(tx,/Solo el restaurante ve esta foto\. Si quieres/);

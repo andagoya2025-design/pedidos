@@ -244,7 +244,7 @@
     try {
       var v = (M && M.version) || global.__scriptVersion || '';
       var vp = document.getElementById('pwa-version');
-      if (vp && v && vp.textContent.indexOf('Script') < 0) vp.textContent += ' · Script ' + String(v).slice(0, 12);
+      if (vp && v && vp.textContent.indexOf('Cloud') < 0) vp.textContent += ' · Cloud ' + String(v).slice(0, 12);
     } catch (e) { /* solo informativo */ }
   }
   async function revalidarMenu(anterior) {
@@ -643,7 +643,7 @@
     if(acceso){acceso.innerHTML='<span class="preenvio-carrito-label"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l3 13h11l3-10H6"/><circle cx="9" cy="21" r="1"/><circle cx="19" cy="21" r="1"/></svg> Carrito ('+n+')</span><b>'+UI.esc(UI.dinero(subtotal()))+'</b>';acceso.disabled=!!envioPendiente;}
     if(vaciar)vaciar.disabled=!puedeVaciarPreenvio();
     var b = $('#btn-ver-pedido');
-    b.innerHTML = '<span class="cant">' + n + '</span> Continuar <span class="barra-total">' + UI.esc(UI.dinero(subtotal())) + ' →</span>';
+    b.innerHTML = '<span class="cant">' + n + '</span> Continuar <span class="barra-total">' + UI.esc(UI.dinero(subtotal())) + '</span>';
     if (saltar) { b.classList.remove('saltito'); void b.offsetWidth; b.classList.add('saltito'); }
   }
 
@@ -727,7 +727,7 @@
       '<div class="tarjeta"><h3 style="margin-top:0">Tus datos</h3>' +
       '<div class="campo"><label for="pe-nombre">Nombre</label><input class="entrada" id="pe-nombre" name="nombre" autocomplete="name" maxlength="80" value="' + UI.esc(cli.nombre || '') + '"></div>' +
       selectorTelefono(cli) + '</div>' +
-      '<div class="acciones-paso"><button class="btn secundario" type="button" id="btn-atras">← Platos</button><button class="btn" type="submit">Continuar →</button></div>' + botonVaciarCheckoutPreenvio() +
+      '<div class="acciones-paso"><button class="btn secundario" type="button" id="btn-atras">Volver a platos</button><button class="btn" type="submit">Continuar</button></div>' + botonVaciarCheckoutPreenvio() +
       '</form>';
 
     UI.$$('[data-tipo]').forEach(function (b) { b.addEventListener('click', function () { guardarCampos(); entrega.tipo = b.getAttribute('data-tipo'); cambio(); pintarEntrega(); }); });

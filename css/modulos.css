@@ -1214,3 +1214,17 @@ button .ico-e,.btn .ico-e,a.btn .ico-e{margin-inline:0 .3em}
 .exito-grande .exito-sello svg { width: 34px; height: 34px; }
 .cmp-ref::placeholder { text-overflow: ellipsis; }
 /* <<< 3.1.90 */
+
+/* >>> 3.1.91 cliente premium: letra de 13 px o más y toques de 44 px o más (solo presentación) */
+.pasos li, .pasos li span, .pasos-ayuda { font-size: 13px; }
+.pedir-pie small, .pedir-pie small * { font-size: 13px; }
+.item-sub, .campo small, .campo .ayuda, .tipo-op small, .plato small, .plato .sub, .plato-pie small, .precio-sub, .precio small { font-size: 13px; }
+.pestana { min-height: 44px; }
+.btn.chico, .btn.secundario.chico, .btn-agregar { min-height: 44px; }
+.cant-mas, .cant-menos, .cantidad button, .cant button { min-width: 44px; min-height: 44px; }
+.pedir-app #pwa-version, .pedir-app .pedir-pie small, .pedir-pie #pwa-version { font-size: 13px; }
+.chip-etiqueta, .preenvio-extra-precio small, .preenvio-precio-principal small, .preenvio-subtotal-tarjeta, .preenvio-subtotal-tarjeta * { font-size: 13px; }
+@media (max-width: 340px) { .pedir-app .preenvio-carrito-acceso .btn, .pedir-app .preenvio-carrito-label, .pedir-app .preenvio-carrito-acceso .btn * { font-size: 13px; } }
+.contador button, .sug-b { min-width: 44px; min-height: 44px; }
+.pedir-app .preenvio-precio-principal small, .pedir-app .preenvio-precio-principal small * { font-size: 13px; }
+/* <<< 3.1.91 */

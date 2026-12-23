@@ -40,7 +40,7 @@ try{
   await page.goto(url+'/pedir.html?n=prueba&local=L',{waitUntil:'domcontentloaded'});
   await page.locator('[data-agregar="p0"]').waitFor({timeout:15000});
   const pie1=await page.evaluate(()=>document.querySelector('#pwa-version').textContent);
-  assert.ok(pie1.includes('Script 3.1.48'),ancho+' pie sin versión del script (forma real): '+pie1);
+  assert.ok(pie1.includes('Cloud 3.1.48'),ancho+' pie sin versión del script (forma real): '+pie1);
   assert.ok(await page.evaluate(()=>!!localStorage.getItem('mp-menu-1')),ancho+' no guardó el menú');
   // 2ª visita: el servidor tarda; el menú debe verse igual
   await page.evaluate(()=>localStorage.setItem('__lento','1'));
@@ -52,7 +52,7 @@ try{
   // el servidor responde con otro precio: se actualiza solo
   await page.evaluate(()=>{localStorage.setItem('__precio','8');window.__soltar();});
   await page.waitForFunction(()=>document.body.innerText.indexOf('8,00')>=0,null,{timeout:10000});
-  assert.ok(await page.evaluate(()=>document.querySelector('#pwa-version').textContent.includes('Script 3.1.48')),ancho+' pie tras actualizar');
+  assert.ok(await page.evaluate(()=>document.querySelector('#pwa-version').textContent.includes('Cloud 3.1.48')),ancho+' pie tras actualizar');
   await ctx.close();
  }
  // placeholder del comprobante y sello de éxito sin emoji

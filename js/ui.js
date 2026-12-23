@@ -129,6 +129,8 @@
     luna: '<path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z"/>',
     rayo: '<path d="M13 3 5 13.500h6L10 21l8-10.500h-6z"/>',
     llama: '<path d="M12 21c-3.500 0-6-2.400-6-5.800 0-2.600 1.600-4.200 3-5.700 1-1.100 1.600-2.400 1.400-4.500 2.900 1.200 5.100 3.700 5.300 6.400.8-.6 1.200-1.500 1.300-2.500 1.600 1.500 2 3.300 2 4.800 0 3.200-3 7.300-7 7.300z"/>',
+    hoja: '<path d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19c2-5 5-8 9-10"/>',
+    vaso: '<path d="M6 4h12l-1.500 16h-9zM7 9h10"/>',
     cerrar: '<path d="M6 6l12 12M18 6 6 18"/>',
     estrella: '<path d="m12 3 2.700 5.600 6.100.8-4.500 4.200 1.100 6-5.400-3-5.400 3 1.100-6L3.200 9.400l6.100-.8z"/>',
     alerta: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
@@ -309,7 +311,8 @@
    * No toca campos, mensajes de WhatsApp ni textos que se envían: solo lo que se ve en pantalla. */
   var EXTRA = { '📋': 'pegar', '💬': 'chat', '🍽': 'platos', '✓': 'check', '✕': 'cerrar', '⏳': 'reloj', '🕒': 'reloj', '⏰': 'reloj', '⏱': 'reloj', '🔢': 'numeros',
     '🔁': 'girar', '📎': 'clip', '💾': 'descargar', '🏷': 'etiqueta', '💡': 'bombilla', '🗺': 'mapa', '🎁': 'regalo', '✏': 'lapiz', '🌙': 'luna', '⚡': 'rayo',
-    '🔥': 'llama', '📞': 'telefono', '📸': 'camara', '🏦': 'banco', '📲': 'telefono', '⭐': 'estrella' };
+    '🔥': 'llama', '📞': 'telefono', '📸': 'camara', '🏦': 'banco', '📲': 'telefono', '⭐': 'estrella',
+    /* 3.1.91 */ '📷': 'camara', '🌱': 'hoja', '🥤': 'vaso', '👇': '', '🙌': '', '🙋': '' };
   var MAPA_ICO = {}, k0;
   for (k0 in EMOJI_A_ICONO) MAPA_ICO[k0] = EMOJI_A_ICONO[k0];
   for (k0 in EXTRA) MAPA_ICO[k0] = EXTRA[k0];
@@ -329,8 +332,7 @@
       if (m.index > ult) frag.appendChild(document.createTextNode(v.slice(ult, m.index)));
       var sp = document.createElement('span');
       sp.className = 'ico-e'; sp.setAttribute('aria-hidden', 'true');
-      sp.innerHTML = UI.ico(MAPA_ICO[m[1]], 18);
-      frag.appendChild(sp);
+      if (MAPA_ICO[m[1]]) { sp.innerHTML = UI.ico(MAPA_ICO[m[1]], 18); frag.appendChild(sp); }
       ult = m.index + m[0].length;
     }
     if (ult < v.length) frag.appendChild(document.createTextNode(v.slice(ult)));
