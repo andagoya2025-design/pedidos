@@ -30,7 +30,7 @@ const server=http.createServer((req,res)=>{
   const comprobarDatos=async()=>{assert.deepEqual(await page.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),Object.keys(ficticio)),ficticio);assert.equal(await page.evaluate(()=>sessionStorage.getItem('prueba')),'persistente');assert.equal(await page.evaluate(async()=>await (await (await caches.open('fotos-1')).match('/foto-ficticia')).text()),'foto');};
   await actualizar('publicada',publicada,'3.1.50');await comprobarDatos();
   assert.equal(await page.evaluate(async()=>!!await (await caches.open('fotos-1')).match('https://tile.openstreetmap.org/17/1/2.png')),true,'el mapa antiguo debe existir antes de la corrección');
-  await actualizar('candidata',candidate,'3.1.91');await comprobarDatos();
+  await actualizar('candidata',candidate,'3.1.92');await comprobarDatos();
   assert.equal(await page.evaluate(async()=>!!await (await caches.open('fotos-1')).match('https://tile.openstreetmap.org/17/1/2.png')),false,'al activar el nuevo SW debe desaparecer solo el mapa antiguo');
   // La reversión usa exactamente los archivos del MAIN actual con nombre NUEVO de caché.
   await actualizar('reversion',rollback,'3.1.50');await comprobarDatos();

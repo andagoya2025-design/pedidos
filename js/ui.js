@@ -312,7 +312,8 @@
   var EXTRA = { '📋': 'pegar', '💬': 'chat', '🍽': 'platos', '✓': 'check', '✕': 'cerrar', '⏳': 'reloj', '🕒': 'reloj', '⏰': 'reloj', '⏱': 'reloj', '🔢': 'numeros',
     '🔁': 'girar', '📎': 'clip', '💾': 'descargar', '🏷': 'etiqueta', '💡': 'bombilla', '🗺': 'mapa', '🎁': 'regalo', '✏': 'lapiz', '🌙': 'luna', '⚡': 'rayo',
     '🔥': 'llama', '📞': 'telefono', '📸': 'camara', '🏦': 'banco', '📲': 'telefono', '⭐': 'estrella',
-    /* 3.1.91 */ '📷': 'camara', '🌱': 'hoja', '🥤': 'vaso', '👇': '', '🙌': '', '🙋': '' };
+    /* 3.1.91 */ '📷': 'camara', '🌱': 'hoja', '🥤': 'vaso', '👇': '', '🙌': '', '🙋': '',
+    /* 3.1.92 */ '📱': 'pantalla', '🗂': 'bitacora', '🎟': 'etiqueta', '🔗': 'enlace', '✨': 'estrella', '📅': 'reloj', '💳': 'dinero', '🛍': 'tienda', '🚪': 'volver', '👨\u200d🍳': 'platos' };
   var MAPA_ICO = {}, k0;
   for (k0 in EMOJI_A_ICONO) MAPA_ICO[k0] = EMOJI_A_ICONO[k0];
   for (k0 in EXTRA) MAPA_ICO[k0] = EXTRA[k0];

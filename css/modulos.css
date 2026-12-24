@@ -1228,3 +1228,19 @@ button .ico-e,.btn .ico-e,a.btn .ico-e{margin-inline:0 .3em}
 .contador button, .sug-b { min-width: 44px; min-height: 44px; }
 .pedir-app .preenvio-precio-principal small, .pedir-app .preenvio-precio-principal small * { font-size: 13px; }
 /* <<< 3.1.91 */
+
+/* >>> 3.1.92 panel, cajero y motorizado: letra de 13 px o más (12 px solo en insignias) y toques de 44 px o más (solo presentación) */
+.marca-sub, .campo .ayuda, .reloj, .tabla th, .pasos li, .pasos li span, .tipo-op small, .ubic-op small, .mapa-ayuda, .seg-linea span, .compartir-op, .entrega-grid .btn,
+.tarjeta-moto small, .resumen-mini span, .datos-grid span, .rk-dato span, .rk-dato small, .ganancia span, .insumo-stock span, .cb-cabeza small, .ux-comparacion-totales small,
+.banco-admin-sub, .mip-premium-admin #contenido .modulo p, .mp-cabeza, .mp-tit, .mp-version, #pwa-version, .ventana .acciones .vt-grupo, .mip-premium-admin .elite-config-secciones small,
+.mip-premium-admin .elite-config-secciones small *, .elite-contexto span, .mip-premium-admin .elite-catalogo-resumen span, .mapa-error:not([hidden]), .qr-enlace, .eje-hora, .mapa-credito, .banco-admin-oculta,
+.ux-sustitucion-premium .ux-premium-solicitud small, .ux-sustitucion-premium .ux-premium-toolbar, .ux-sustitucion-premium .ux-cambio-nombre small, .ux-sustitucion-premium .ux-cambio-extras label,
+.ux-sustitucion-premium [data-variante], .ux-sustitucion-premium .ux-premium-nota { font-size: 13px !important; }
+.nav-btn, :is(.mip-premium-admin,.mip-premium-driver) #app .nav-btn { font-size: 13px !important; letter-spacing: -.01em; }
+.chip-estado, .chip-tipo, .chip-nuevo, .sello, .etiqueta, .elite-kicker, .mip-avisos span, .mip-premium-admin .elite-plato-etiquetas .etiqueta { font-size: 12px !important; }
+details summary, details.otras-fechas summary, .mis-pedidos summary { min-height: 44px; }
+.btn-enlace-clientes small, .btn-enlace-clientes small * { font-size: 13px !important; }
+.btn.chico, .btn.secundario.chico, .pestana { min-height: 44px; }
+label:has(> #fav-activo) { min-height: 44px; }
+#fav-activo { width: 22px; height: 22px; }
+/* <<< 3.1.92 */
